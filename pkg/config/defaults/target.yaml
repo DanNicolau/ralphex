@@ -1,0 +1,15 @@
+# sample hardware target profile
+name: target-device
+scope: authorized lab target inside contained VM
+rootfs_path: /work/targets/device/rootfs
+ghidra_project: /work/targets/device/ghidra/project.gpr
+interfaces:
+  - name: uart0
+    type: serial
+    device: /dev/ttyUSB0
+    baud: 115200
+  - name: lan
+    type: network
+    host: 192.168.56.20
+    ports: [22, 80, 443]
+notes: replace these sample values before running the harness

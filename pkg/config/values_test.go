@@ -51,6 +51,8 @@ func TestValuesLoader_Load_EmbeddedOnly(t *testing.T) {
 	// all values should come from embedded defaults
 	assert.Equal(t, "claude", values.ClaudeCommand)
 	assert.Equal(t, "--dangerously-skip-permissions --output-format stream-json --verbose", values.ClaudeArgs)
+	assert.Equal(t, ".ralphex/target.yaml", values.TargetProfile)
+	assert.Equal(t, "evidence", values.EvidenceDir)
 	assert.True(t, values.CodexEnabled)
 	assert.True(t, values.CodexEnabledSet)
 	assert.Equal(t, "codex", values.CodexCommand)
@@ -111,12 +113,16 @@ claude_command = /global/claude
 claude_args = --global-args
 iteration_delay_ms = 5000
 plans_dir = global/plans
+target_profile = global-target.yaml
+evidence_dir = global-evidence
 `
 	require.NoError(t, os.WriteFile(globalConfig, []byte(globalContent), 0o600))
 
 	localContent := `
 claude_command = /local/claude
 plans_dir = local/plans
+target_profile = local-target.yaml
+evidence_dir = local-evidence
 `
 	require.NoError(t, os.WriteFile(localConfig, []byte(localContent), 0o600))
 
@@ -127,6 +133,8 @@ plans_dir = local/plans
 	// local values override global
 	assert.Equal(t, "/local/claude", values.ClaudeCommand)
 	assert.Equal(t, "local/plans", values.PlansDir)
+	assert.Equal(t, "local-target.yaml", values.TargetProfile)
+	assert.Equal(t, "local-evidence", values.EvidenceDir)
 
 	// global values preserved when not overridden
 	assert.Equal(t, "--global-args", values.ClaudeArgs)

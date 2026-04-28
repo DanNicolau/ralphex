@@ -29,11 +29,11 @@ func Test_defaultsFS_PromptFiles(t *testing.T) {
 		file     string
 		contains []string
 	}{
-		{file: "defaults/prompts/task.txt", contains: []string{"{{PLAN_FILE}}", "{{PROGRESS_FILE}}", "RALPHEX:ALL_TASKS_DONE", "RALPHEX:TASK_FAILED", "Success criteria", "Task sections", "### Task N:", "mark them [x]", "do not loop indefinitely"}},
-		{file: "defaults/prompts/review_first.txt", contains: []string{"{{GOAL}}", "{{PROGRESS_FILE}}", "RALPHEX:REVIEW_DONE", "{{agent:quality}}", "{{agent:testing}}"}},
-		{file: "defaults/prompts/review_second.txt", contains: []string{"{{GOAL}}", "{{PROGRESS_FILE}}", "RALPHEX:REVIEW_DONE", "{{agent:quality}}", "{{agent:implementation}}"}},
-		{file: "defaults/prompts/codex.txt", contains: []string{"{{CODEX_OUTPUT}}", "RALPHEX:CODEX_REVIEW_DONE", "Codex reviewed"}},
-		{file: "defaults/prompts/codex_review.txt", contains: []string{"{{DIFF_INSTRUCTION}}", "{{PROGRESS_FILE}}", "{{PREVIOUS_REVIEW_CONTEXT}}", "{{PLAN_FILE}}"}},
+		{file: "defaults/prompts/task.txt", contains: []string{"{{PLAN_FILE}}", "{{PROGRESS_FILE}}", "{{TARGET_PROFILE}}", "{{TARGET_SCOPE}}", "{{EVIDENCE_DIR}}", "RALPHEX:ALL_TASKS_DONE", "RALPHEX:TASK_FAILED", "### Task N:"}},
+		{file: "defaults/prompts/review_first.txt", contains: []string{"{{GOAL}}", "{{PROGRESS_FILE}}", "RALPHEX:REVIEW_DONE", "{{agent:firmware}}", "{{agent:evidence}}"}},
+		{file: "defaults/prompts/review_second.txt", contains: []string{"{{GOAL}}", "{{PROGRESS_FILE}}", "RALPHEX:REVIEW_DONE", "{{agent:poc}}", "{{agent:scope}}"}},
+		{file: "defaults/prompts/codex.txt", contains: []string{"{{CODEX_OUTPUT}}", "RALPHEX:CODEX_REVIEW_DONE", "External pentest review"}},
+		{file: "defaults/prompts/codex_review.txt", contains: []string{"{{DIFF_INSTRUCTION}}", "{{PROGRESS_FILE}}", "{{PREVIOUS_REVIEW_CONTEXT}}", "{{PLAN_FILE}}", "{{TARGET_SCOPE}}", "{{EVIDENCE_DIR}}"}},
 	}
 
 	for _, tc := range testCases {
@@ -72,11 +72,11 @@ func Test_defaultsFS_EmbeddedAgentsExist(t *testing.T) {
 	fs := defaultsFS
 
 	expectedAgents := []string{
-		"defaults/agents/implementation.txt",
-		"defaults/agents/quality.txt",
-		"defaults/agents/documentation.txt",
-		"defaults/agents/simplification.txt",
-		"defaults/agents/testing.txt",
+		"defaults/agents/evidence.txt",
+		"defaults/agents/firmware.txt",
+		"defaults/agents/interfaces.txt",
+		"defaults/agents/poc.txt",
+		"defaults/agents/scope.txt",
 	}
 
 	for _, file := range expectedAgents {
@@ -91,10 +91,9 @@ func Test_defaultsFS_EmbeddedAgentsExist(t *testing.T) {
 // --- Load tests ---
 
 func TestLoad_SetsConfigDir(t *testing.T) {
-	cfg, err := Load("") // empty uses default
+	cfg, err := Load(t.TempDir())
 	require.NoError(t, err)
 	assert.NotEmpty(t, cfg.configDir)
-	assert.Contains(t, cfg.configDir, "ralphex")
 }
 
 func TestLoad_WithCustomDir(t *testing.T) {
@@ -107,18 +106,21 @@ func TestLoad_WithCustomDir(t *testing.T) {
 	assert.Equal(t, configDir, cfg.configDir)
 	// should have defaults installed in custom dir
 	assert.FileExists(t, filepath.Join(configDir, "config"))
+	assert.FileExists(t, filepath.Join(configDir, "target.yaml"))
 	assert.DirExists(t, filepath.Join(configDir, "prompts"))
 	assert.DirExists(t, filepath.Join(configDir, "agents"))
 }
 
 func TestLoad_PopulatesAllFields(t *testing.T) {
-	cfg, err := Load("") // empty uses default
+	cfg, err := Load(t.TempDir())
 	require.NoError(t, err)
 
 	// should have config values from defaults
 	assert.NotEmpty(t, cfg.ClaudeCommand)
 	assert.NotEmpty(t, cfg.ClaudeArgs)
 	assert.NotEmpty(t, cfg.CodexCommand)
+	assert.Equal(t, ".ralphex/target.yaml", cfg.TargetProfile)
+	assert.Equal(t, "evidence", cfg.EvidenceDir)
 
 	// should have prompts loaded
 	assert.NotEmpty(t, cfg.TaskPrompt)
@@ -657,8 +659,8 @@ func TestLocalConfig_LocalAgentsMergeWithGlobalAndEmbedded(t *testing.T) {
 	assert.Contains(t, names, "security")
 	assert.Contains(t, names, "performance")
 	// embedded defaults present
-	assert.Contains(t, names, "quality")
-	assert.Contains(t, names, "documentation")
+	assert.Contains(t, names, "evidence")
+	assert.Contains(t, names, "firmware")
 }
 
 func TestLoad_InvalidConfig(t *testing.T) {
@@ -767,7 +769,7 @@ color_task = #0000ff
 	assert.Equal(t, "local custom agent", agentNames["custom"], "local agent should be present")
 	assert.Equal(t, "global security agent", agentNames["security"], "global agent should be present")
 	assert.Equal(t, "global perf agent", agentNames["perf"], "global agent should be present")
-	assert.Contains(t, agentNames, "quality", "embedded agent should be present")
+	assert.Contains(t, agentNames, "evidence", "embedded agent should be present")
 }
 
 func TestLoad_SymlinkedConfigDir(t *testing.T) {

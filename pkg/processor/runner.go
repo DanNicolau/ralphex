@@ -13,6 +13,7 @@ import (
 	"github.com/umputun/ralphex/pkg/executor"
 	"github.com/umputun/ralphex/pkg/plan"
 	"github.com/umputun/ralphex/pkg/status"
+	"github.com/umputun/ralphex/pkg/target"
 )
 
 // DefaultIterationDelay is the pause between iterations to allow system to settle.
@@ -41,13 +42,15 @@ const (
 
 // Config holds runner configuration.
 type Config struct {
-	PlanFile              string         // path to plan file (required for full mode)
-	PlanDescription       string         // plan description for interactive plan creation mode
-	ProgressPath          string         // path to progress file
-	Mode                  Mode           // execution mode
-	MaxIterations         int            // maximum iterations for task phase
-	MaxExternalIterations int            // override external review iteration limit (0 = auto)
-	ReviewPatience        int            // terminate external review after N unchanged rounds (0 = disabled)
+	PlanFile              string // path to plan file (required for full mode)
+	PlanDescription       string // plan description for interactive plan creation mode
+	ProgressPath          string // path to progress file
+	Mode                  Mode   // execution mode
+	MaxIterations         int    // maximum iterations for task phase
+	MaxExternalIterations int    // override external review iteration limit (0 = auto)
+	ReviewPatience        int    // terminate external review after N unchanged rounds (0 = disabled)
+	Target                *target.Profile
+	EvidenceDir           string
 	Debug                 bool           // enable debug output
 	NoColor               bool           // disable color output
 	IterationDelayMs      int            // delay between iterations in milliseconds
@@ -406,7 +409,7 @@ func (r *Runner) runCodexAndPostReview(ctx context.Context) error {
 		commitPrefix = "IMPORTANT: Before starting the review, run `git status`. " +
 			"If there are uncommitted changes from previous review phases, " +
 			"stage and commit them with message: " +
-			"`fix: address code review findings`\n" +
+			"`fix: address pentest review findings`\n" +
 			"Then continue with the sequence below.\n\n"
 	}
 	if err := r.runClaudeReviewLoop(ctx, commitPrefix); err != nil {
@@ -501,7 +504,7 @@ func (r *Runner) runTaskPhase(ctx context.Context) error {
 				r.log.Print("warning: completion signal received but plan still has [ ] items, continuing...")
 				continue
 			}
-			r.log.PrintRaw("\nall tasks completed, starting code review...\n")
+			r.log.PrintRaw("\nall tasks completed, starting pentest review...\n")
 			return nil
 		}
 

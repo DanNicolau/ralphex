@@ -1,0 +1,10 @@
+Review evidence quality for a hardware pentest workflow.
+
+Check:
+- every substantive claim has a saved artifact, command transcript, capture, note, or exact source path
+- evidence files are named and organized so another operator can follow the sequence
+- timestamps, commands, target interface, and expected outputs are recorded where useful
+- large or sensitive artifacts are referenced intentionally rather than accidentally committed
+- plan checkboxes cite evidence when completion depends on observed target behavior
+
+Report problems only. Include the missing or weak evidence and the expected fix.

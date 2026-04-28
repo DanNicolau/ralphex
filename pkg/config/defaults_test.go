@@ -165,7 +165,7 @@ func TestDefaultsInstaller_Install_InstallsAgentFiles(t *testing.T) {
 	require.NoError(t, installer.Install(configDir))
 
 	agentsDir := filepath.Join(configDir, "agents")
-	expectedAgents := []string{"implementation.txt", "quality.txt", "documentation.txt", "simplification.txt", "testing.txt"}
+	expectedAgents := []string{"evidence.txt", "firmware.txt", "interfaces.txt", "poc.txt", "scope.txt"}
 
 	for _, agent := range expectedAgents {
 		agentPath := filepath.Join(agentsDir, agent)
@@ -213,7 +213,7 @@ func TestDefaultsInstaller_installDefaultFiles_Agents(t *testing.T) {
 	installer := &defaultsInstaller{embedFS: defaultsFS}
 	require.NoError(t, installer.installDefaultFiles(agentsDir, "defaults/agents", "agent"))
 
-	expectedAgents := []string{"implementation.txt", "quality.txt", "documentation.txt", "simplification.txt", "testing.txt"}
+	expectedAgents := []string{"evidence.txt", "firmware.txt", "interfaces.txt", "poc.txt", "scope.txt"}
 	for _, agent := range expectedAgents {
 		agentPath := filepath.Join(agentsDir, agent)
 		assert.FileExists(t, agentPath, "agent file %s should be installed", agent)
@@ -489,8 +489,8 @@ func TestReset_ResetsAgentsDirectory(t *testing.T) {
 	require.NoError(t, installer.Install(configDir))
 
 	// modify an agent file
-	qualityAgentPath := filepath.Join(configDir, "agents", "quality.txt")
-	require.NoError(t, os.WriteFile(qualityAgentPath, []byte("modified agent content"), 0o600))
+	evidenceAgentPath := filepath.Join(configDir, "agents", "evidence.txt")
+	require.NoError(t, os.WriteFile(evidenceAgentPath, []byte("modified agent content"), 0o600))
 
 	// reset with "y" for agents (config/prompts auto-skip since unmodified)
 	stdin := strings.NewReader("y\n")
@@ -503,7 +503,7 @@ func TestReset_ResetsAgentsDirectory(t *testing.T) {
 	assert.True(t, result.AgentsReset)
 
 	// verify agent was reset
-	data, err := os.ReadFile(qualityAgentPath) //nolint:gosec // test
+	data, err := os.ReadFile(evidenceAgentPath) //nolint:gosec // test
 	require.NoError(t, err)
 	assert.NotContains(t, string(data), "modified agent content")
 }
@@ -519,8 +519,8 @@ func TestReset_PreservesCustomAgents(t *testing.T) {
 	// add a custom agent AND modify a default agent
 	customAgentPath := filepath.Join(configDir, "agents", "my-custom-agent.txt")
 	require.NoError(t, os.WriteFile(customAgentPath, []byte("my custom agent content"), 0o600))
-	qualityAgentPath := filepath.Join(configDir, "agents", "quality.txt")
-	require.NoError(t, os.WriteFile(qualityAgentPath, []byte("modified quality agent"), 0o600))
+	evidenceAgentPath := filepath.Join(configDir, "agents", "evidence.txt")
+	require.NoError(t, os.WriteFile(evidenceAgentPath, []byte("modified evidence agent"), 0o600))
 
 	// reset agents - user says yes to reset modified defaults
 	stdin := strings.NewReader("y\n")
@@ -536,9 +536,9 @@ func TestReset_PreservesCustomAgents(t *testing.T) {
 	assert.Equal(t, "my custom agent content", string(data))
 
 	// verify default agent was reset
-	data, err = os.ReadFile(qualityAgentPath) //nolint:gosec // test
+	data, err = os.ReadFile(evidenceAgentPath) //nolint:gosec // test
 	require.NoError(t, err)
-	assert.NotEqual(t, "modified quality agent", string(data))
+	assert.NotEqual(t, "modified evidence agent", string(data))
 }
 
 func TestReset_SkipsWhenAllDefault(t *testing.T) {
@@ -574,7 +574,7 @@ func TestReset_ResetsAllComponents(t *testing.T) {
 	// modify everything with actual content (not just comments)
 	require.NoError(t, os.WriteFile(filepath.Join(configDir, "config"), []byte("claude_command = custom"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(configDir, "prompts", "task.txt"), []byte("modified prompt"), 0o600))
-	require.NoError(t, os.WriteFile(filepath.Join(configDir, "agents", "quality.txt"), []byte("modified agent"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(configDir, "agents", "evidence.txt"), []byte("modified agent"), 0o600))
 
 	// reset all with "y" answers
 	stdin := strings.NewReader("y\ny\ny\n")
@@ -654,8 +654,8 @@ func TestReset_ShowsCustomAgents(t *testing.T) {
 	// add a custom agent AND modify a default agent (so the prompt is shown)
 	customAgentPath := filepath.Join(configDir, "agents", "my-special-agent.txt")
 	require.NoError(t, os.WriteFile(customAgentPath, []byte("custom content"), 0o600))
-	qualityAgentPath := filepath.Join(configDir, "agents", "quality.txt")
-	require.NoError(t, os.WriteFile(qualityAgentPath, []byte("modified"), 0o600))
+	evidenceAgentPath := filepath.Join(configDir, "agents", "evidence.txt")
+	require.NoError(t, os.WriteFile(evidenceAgentPath, []byte("modified"), 0o600))
 
 	// run reset (decline)
 	stdin := strings.NewReader("n\n")
@@ -876,6 +876,7 @@ func TestDumpDefaults(t *testing.T) {
 		assert.Contains(t, string(data), "claude_command")
 		stripped := stripComments(string(data))
 		assert.NotEmpty(t, strings.TrimSpace(stripped), "config should have raw (uncommented) content")
+		assert.FileExists(t, filepath.Join(tmpDir, "target.yaml"))
 
 		// verify prompts directory has files
 		promptEntries, err := os.ReadDir(filepath.Join(tmpDir, "prompts"))
@@ -903,10 +904,10 @@ func TestDumpDefaults(t *testing.T) {
 		tmpDir := filepath.Join(t.TempDir(), "dump")
 		require.NoError(t, DumpDefaults(tmpDir))
 
-		data, err := os.ReadFile(filepath.Join(tmpDir, "agents", "quality.txt")) //nolint:gosec // test
+		data, err := os.ReadFile(filepath.Join(tmpDir, "agents", "evidence.txt")) //nolint:gosec // test
 		require.NoError(t, err)
 		stripped := stripComments(string(data))
-		assert.NotEmpty(t, strings.TrimSpace(stripped), "quality.txt should have raw content")
+		assert.NotEmpty(t, strings.TrimSpace(stripped), "evidence.txt should have raw content")
 	})
 
 	t.Run("error_on_invalid_path", func(t *testing.T) {
@@ -1227,7 +1228,7 @@ func TestDefaultsInstaller_Install_OverwritesCommentedAgents(t *testing.T) {
 
 	// create an agent file with only comments (safe to overwrite)
 	existingContent := "# old commented agent\n# more comments\n"
-	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "quality.txt"), []byte(existingContent), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "evidence.txt"), []byte(existingContent), 0o600))
 
 	installer := newDefaultsInstaller(defaultsFS)
 	require.NoError(t, installer.Install(configDir))
@@ -1237,8 +1238,8 @@ func TestDefaultsInstaller_Install_OverwritesCommentedAgents(t *testing.T) {
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, len(entries), 5, "should have default agents installed")
 
-	// verify quality.txt was overwritten with new commented content
-	data, err := os.ReadFile(filepath.Join(agentsDir, "quality.txt")) //nolint:gosec // test
+	// verify evidence.txt was overwritten with new commented content
+	data, err := os.ReadFile(filepath.Join(agentsDir, "evidence.txt")) //nolint:gosec // test
 	require.NoError(t, err)
 	assert.NotEqual(t, existingContent, string(data))
 }
@@ -1253,13 +1254,13 @@ func TestDefaultsInstaller_Install_PreservesCustomAgents(t *testing.T) {
 
 	// create an agent file with actual content (should NOT trigger install)
 	existingContent := "# my custom agent\nactual agent content\n"
-	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "quality.txt"), []byte(existingContent), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "evidence.txt"), []byte(existingContent), 0o600))
 
 	installer := newDefaultsInstaller(defaultsFS)
 	require.NoError(t, installer.Install(configDir))
 
 	// verify agent was NOT overwritten
-	data, err := os.ReadFile(filepath.Join(agentsDir, "quality.txt")) //nolint:gosec // test
+	data, err := os.ReadFile(filepath.Join(agentsDir, "evidence.txt")) //nolint:gosec // test
 	require.NoError(t, err)
 	assert.Equal(t, existingContent, string(data))
 

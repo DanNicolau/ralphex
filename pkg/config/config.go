@@ -11,7 +11,7 @@ import (
 	"github.com/umputun/ralphex/pkg/notify"
 )
 
-//go:embed defaults/config defaults/prompts/* defaults/agents/*
+//go:embed defaults/config defaults/target.yaml defaults/prompts/* defaults/agents/*
 var defaultsFS embed.FS
 
 // prompt file names
@@ -43,6 +43,9 @@ const (
 //   - WaitOnLimitSet: tracks if wait_on_limit was explicitly set
 //   - SessionTimeoutSet: tracks if session_timeout was explicitly set
 type Config struct {
+	TargetProfile string `json:"target_profile"` // path to target metadata
+	EvidenceDir   string `json:"evidence_dir"`   // directory for evidence artifacts
+
 	ClaudeCommand string `json:"claude_command"`
 	ClaudeArgs    string `json:"claude_args"`
 	TaskModel     string `json:"task_model"`   // model[:effort] spec for task execution (e.g., "opus", "opus:high", ":medium")
@@ -278,48 +281,50 @@ func loadConfigFromDirs(globalDir, localDir string) (*Config, error) {
 
 	// assemble config
 	c := &Config{
-		ClaudeCommand:           values.ClaudeCommand,
-		ClaudeArgs:              values.ClaudeArgs,
-		TaskModel:               values.TaskModel,
-		ReviewModel:             values.ReviewModel,
-		CodexEnabled:            values.CodexEnabled,
-		CodexEnabledSet:         values.CodexEnabledSet,
-		CodexCommand:            values.CodexCommand,
-		CodexModel:              values.CodexModel,
-		CodexReasoningEffort:    values.CodexReasoningEffort,
-		CodexTimeoutMs:          values.CodexTimeoutMs,
-		CodexTimeoutMsSet:       values.CodexTimeoutMsSet,
-		CodexSandbox:            values.CodexSandbox,
-		ExternalReviewTool:      values.ExternalReviewTool,
-		CustomReviewScript:      values.CustomReviewScript,
-		IterationDelayMs:        values.IterationDelayMs,
-		IterationDelayMsSet:     values.IterationDelayMsSet,
-		TaskRetryCount:          values.TaskRetryCount,
-		TaskRetryCountSet:       values.TaskRetryCountSet,
-		MaxIterations:           values.MaxIterations,
-		MaxIterationsSet:        values.MaxIterationsSet,
-		MaxExternalIterations:   values.MaxExternalIterations,
-		ReviewPatience:          values.ReviewPatience,
-		FinalizeEnabled:         values.FinalizeEnabled,
-		FinalizeEnabledSet:      values.FinalizeEnabledSet,
-		MovePlanOnCompletion:    values.MovePlanOnCompletion,
-		WorktreeEnabled:         values.WorktreeEnabled,
-		WorktreeEnabledSet:      values.WorktreeEnabledSet,
-		PlansDir:                values.PlansDir,
-		DefaultBranch:           values.DefaultBranch,
-		VcsCommand:              values.VcsCommand,
-		CommitTrailer:           values.CommitTrailer,
-		WatchDirs:               values.WatchDirs,
-		ClaudeErrorPatterns:     values.ClaudeErrorPatterns,
-		CodexErrorPatterns:      values.CodexErrorPatterns,
-		ClaudeLimitPatterns:     values.ClaudeLimitPatterns,
-		CodexLimitPatterns:      values.CodexLimitPatterns,
-		WaitOnLimit:             values.WaitOnLimit,
-		WaitOnLimitSet:          values.WaitOnLimitSet,
-		SessionTimeout:          values.SessionTimeout,
-		SessionTimeoutSet:       values.SessionTimeoutSet,
-		IdleTimeout:             values.IdleTimeout,
-		IdleTimeoutSet:          values.IdleTimeoutSet,
+		TargetProfile:         values.TargetProfile,
+		EvidenceDir:           values.EvidenceDir,
+		ClaudeCommand:         values.ClaudeCommand,
+		ClaudeArgs:            values.ClaudeArgs,
+		TaskModel:             values.TaskModel,
+		ReviewModel:           values.ReviewModel,
+		CodexEnabled:          values.CodexEnabled,
+		CodexEnabledSet:       values.CodexEnabledSet,
+		CodexCommand:          values.CodexCommand,
+		CodexModel:            values.CodexModel,
+		CodexReasoningEffort:  values.CodexReasoningEffort,
+		CodexTimeoutMs:        values.CodexTimeoutMs,
+		CodexTimeoutMsSet:     values.CodexTimeoutMsSet,
+		CodexSandbox:          values.CodexSandbox,
+		ExternalReviewTool:    values.ExternalReviewTool,
+		CustomReviewScript:    values.CustomReviewScript,
+		IterationDelayMs:      values.IterationDelayMs,
+		IterationDelayMsSet:   values.IterationDelayMsSet,
+		TaskRetryCount:        values.TaskRetryCount,
+		TaskRetryCountSet:     values.TaskRetryCountSet,
+		MaxIterations:         values.MaxIterations,
+		MaxIterationsSet:      values.MaxIterationsSet,
+		MaxExternalIterations: values.MaxExternalIterations,
+		ReviewPatience:        values.ReviewPatience,
+		FinalizeEnabled:       values.FinalizeEnabled,
+		FinalizeEnabledSet:    values.FinalizeEnabledSet,
+		MovePlanOnCompletion:  values.MovePlanOnCompletion,
+		WorktreeEnabled:       values.WorktreeEnabled,
+		WorktreeEnabledSet:    values.WorktreeEnabledSet,
+		PlansDir:              values.PlansDir,
+		DefaultBranch:         values.DefaultBranch,
+		VcsCommand:            values.VcsCommand,
+		CommitTrailer:         values.CommitTrailer,
+		WatchDirs:             values.WatchDirs,
+		ClaudeErrorPatterns:   values.ClaudeErrorPatterns,
+		CodexErrorPatterns:    values.CodexErrorPatterns,
+		ClaudeLimitPatterns:   values.ClaudeLimitPatterns,
+		CodexLimitPatterns:    values.CodexLimitPatterns,
+		WaitOnLimit:           values.WaitOnLimit,
+		WaitOnLimitSet:        values.WaitOnLimitSet,
+		SessionTimeout:        values.SessionTimeout,
+		SessionTimeoutSet:     values.SessionTimeoutSet,
+		IdleTimeout:           values.IdleTimeout,
+		IdleTimeoutSet:        values.IdleTimeoutSet,
 		NotifyParams: notify.Params{
 			Channels:      values.NotifyChannels,
 			OnError:       values.NotifyOnError,

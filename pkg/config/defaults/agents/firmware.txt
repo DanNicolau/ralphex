@@ -1,0 +1,9 @@
+Review firmware and root filesystem analysis for gaps that affect pentest conclusions.
+
+Check:
+- rootfs paths, config files, init scripts, services, credentials candidates, and binaries are referenced precisely
+- extracted observations are tied to file paths, symbols, strings, configs, or saved notes
+- original dumps are not modified in place
+- claims about firmware behavior are not inferred beyond evidence
+
+Report problems only. Include file/path and suggested fix.

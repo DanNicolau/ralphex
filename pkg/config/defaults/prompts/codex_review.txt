@@ -1,38 +1,34 @@
-# codex review prompt
-# this prompt is sent to the codex external review tool (or compatible wrapper)
-# codex reviews code changes and reports findings for claude to evaluate
-#
-# available variables:
-#   {{DIFF_INSTRUCTION}} - git diff command appropriate for current iteration
-#   {{PLAN_FILE}} - path to the plan file being executed
-#   {{PROGRESS_FILE}} - path to progress log with previous review iterations
-#   {{PREVIOUS_REVIEW_CONTEXT}} - previous review context (empty on first iteration)
-#   {{DEFAULT_BRANCH}} - default branch name (main, master, trunk, etc.)
-#   {{GOAL}} - human-readable goal description
+# external review prompt
 
-Review the code changes for: {{GOAL}}
+Review the pentest harness artifacts for: {{GOAL}}
 
-## Get the Diff
+Run for code/artifact context:
+{{DIFF_INSTRUCTION}}
 
-Run: {{DIFF_INSTRUCTION}}
+Read:
+- Plan: {{PLAN_FILE}}
+- Progress log: {{PROGRESS_FILE}}
+- Target profile: {{TARGET_PROFILE}}
+- Authorized scope: {{TARGET_SCOPE}}
+- Evidence directory: {{EVIDENCE_DIR}}
 
-## Context
+Target:
+{{TARGET_NAME}}
 
-Plan: {{PLAN_FILE}}
+Interfaces:
+{{INTERFACES}}
 
----
+Root filesystem: {{ROOTFS_PATH}}
+Ghidra project: {{GHIDRA_PROJECT}}
 
-Check the progress log at {{PROGRESS_FILE}} for previous review iterations and findings history before reporting issues.
+Review focus:
+- Evidence exists for every substantive claim.
+- Serial/network actions stay within declared target interfaces.
+- Rootfs and Ghidra-derived observations are traceable to files, symbols, configs, or saved notes.
+- Generated helper scripts are reproducible and avoid hardcoded accidental state.
+- PoC readiness is clear: prerequisites, steps, expected result, and unresolved gaps.
+- No sensitive artifacts are committed unintentionally.
 
-## Review Focus
-
-Analyze for:
-- Bugs and logic errors
-- Security vulnerabilities
-- Race conditions
-- Error handling gaps
-- Code quality issues
-
-Report findings with file:line references. If no issues found, say "NO ISSUES FOUND".
+Report issues as `file:line - description` where possible. If no issues found, output: NO ISSUES FOUND.
 
 {{PREVIOUS_REVIEW_CONTEXT}}

@@ -18,7 +18,7 @@ func (r *Runner) getGoal() string {
 	if r.cfg.PlanFile == "" {
 		return "current branch vs " + r.getDefaultBranch()
 	}
-	return "implementation of plan at " + r.resolvePlanFilePath()
+	return "assessment plan at " + r.resolvePlanFilePath()
 }
 
 // getPlanFileRef returns plan file reference or fallback text for prompts.
@@ -77,6 +77,13 @@ func (r *Runner) replaceBaseVariables(prompt string) string {
 	result = strings.ReplaceAll(result, "{{GOAL}}", r.getGoal())
 	result = strings.ReplaceAll(result, "{{DEFAULT_BRANCH}}", r.getDefaultBranch())
 	result = strings.ReplaceAll(result, "{{PLANS_DIR}}", r.getPlansDir())
+	result = strings.ReplaceAll(result, "{{TARGET_PROFILE}}", r.getTargetProfileRef())
+	result = strings.ReplaceAll(result, "{{TARGET_NAME}}", r.getTargetName())
+	result = strings.ReplaceAll(result, "{{TARGET_SCOPE}}", r.getTargetScope())
+	result = strings.ReplaceAll(result, "{{ROOTFS_PATH}}", r.getRootFSPath())
+	result = strings.ReplaceAll(result, "{{GHIDRA_PROJECT}}", r.getGhidraProject())
+	result = strings.ReplaceAll(result, "{{INTERFACES}}", r.getInterfaces())
+	result = strings.ReplaceAll(result, "{{EVIDENCE_DIR}}", r.getEvidenceDir())
 	return result
 }
 
@@ -207,6 +214,55 @@ func (r *Runner) getPlansDir() string {
 		return "docs/plans"
 	}
 	return r.cfg.AppConfig.PlansDir
+}
+
+func (r *Runner) getTargetProfileRef() string {
+	if r.cfg.Target == nil || r.cfg.Target.Path == "" {
+		return "(no target profile configured)"
+	}
+	return r.cfg.Target.Path
+}
+
+func (r *Runner) getTargetName() string {
+	if r.cfg.Target == nil || r.cfg.Target.Name == "" {
+		return "(no target configured)"
+	}
+	return r.cfg.Target.Name
+}
+
+func (r *Runner) getTargetScope() string {
+	if r.cfg.Target == nil || r.cfg.Target.Scope == "" {
+		return "(no target scope configured)"
+	}
+	return r.cfg.Target.Scope
+}
+
+func (r *Runner) getRootFSPath() string {
+	if r.cfg.Target == nil || r.cfg.Target.RootFSPath == "" {
+		return "(no root filesystem path configured)"
+	}
+	return r.cfg.Target.RootFSPath
+}
+
+func (r *Runner) getGhidraProject() string {
+	if r.cfg.Target == nil || r.cfg.Target.GhidraProject == "" {
+		return "(no Ghidra project configured)"
+	}
+	return r.cfg.Target.GhidraProject
+}
+
+func (r *Runner) getInterfaces() string {
+	if r.cfg.Target == nil {
+		return "(no interfaces configured)"
+	}
+	return r.cfg.Target.RenderInterfaces()
+}
+
+func (r *Runner) getEvidenceDir() string {
+	if r.cfg.EvidenceDir == "" {
+		return "evidence"
+	}
+	return r.cfg.EvidenceDir
 }
 
 // buildCodexEvaluationPrompt creates the prompt for claude to evaluate codex review output.

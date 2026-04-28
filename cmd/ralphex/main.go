@@ -26,6 +26,7 @@ import (
 	"github.com/umputun/ralphex/pkg/processor"
 	"github.com/umputun/ralphex/pkg/progress"
 	"github.com/umputun/ralphex/pkg/status"
+	"github.com/umputun/ralphex/pkg/target"
 	"github.com/umputun/ralphex/pkg/web"
 )
 
@@ -34,6 +35,8 @@ type opts struct {
 	MaxIterations         int           `short:"m" long:"max-iterations" description:"maximum task iterations (default: 50)"`
 	MaxExternalIterations int           `long:"max-external-iterations" default:"0" description:"override external review iteration limit (0 = auto)"`
 	ReviewPatience        int           `long:"review-patience" default:"0" description:"terminate external review after N unchanged rounds (0 = disabled)"`
+	TargetProfile         string        `long:"target-profile" description:"target profile YAML path"`
+	EvidenceDir           string        `long:"evidence-dir" description:"evidence directory"`
 	TaskModel             string        `long:"task-model" description:"model for task execution as model[:effort] (e.g., opus, opus:high, :medium)"`
 	ReviewModel           string        `long:"review-model" description:"model for review phases as model[:effort] (falls back to --task-model)"`
 	Review                bool          `short:"r" long:"review" description:"skip task execution, run full review pipeline"`
@@ -129,6 +132,7 @@ type executePlanRequest struct {
 	GitSvc        *git.Service
 	MainGitSvc    *git.Service // main repo service for cross-boundary ops (worktree mode); nil in normal mode
 	Config        *config.Config
+	Target        *target.Profile
 	Colors        *progress.Colors
 	DefaultBranch string // actual default branch for branch/worktree creation (config or auto-detect)
 	BaseRef       string // base reference for review diffs and templates (--base-ref override or DefaultBranch)
@@ -282,6 +286,10 @@ func run(ctx context.Context, o opts) error {
 	applyCLIOverrides(o, cfg)
 
 	mode := determineMode(o)
+	targetProfile, err := loadTargetProfile(cfg, gitSvc.Root())
+	if err != nil {
+		return err
+	}
 
 	// create plan selector for use by plan selection and plan mode
 	selector := plan.NewSelector(cfg.PlansDir, colors)
@@ -292,6 +300,7 @@ func run(ctx context.Context, o opts) error {
 			Mode:          processor.ModePlan,
 			GitSvc:        gitSvc,
 			Config:        cfg,
+			Target:        targetProfile,
 			Colors:        colors,
 			DefaultBranch: defaultBranch,
 			BaseRef:       baseRef,
@@ -304,6 +313,7 @@ func run(ctx context.Context, o opts) error {
 		Mode:          mode,
 		GitSvc:        gitSvc,
 		Config:        cfg,
+		Target:        targetProfile,
 		Colors:        colors,
 		DefaultBranch: defaultBranch,
 		BaseRef:       baseRef,
@@ -726,6 +736,7 @@ func runWithWorktree(ctx context.Context, o opts, req executePlanRequest) (err e
 		GitSvc:        wtGitSvc,
 		MainGitSvc:    req.GitSvc,
 		Config:        req.Config,
+		Target:        req.Target,
 		Colors:        req.Colors,
 		DefaultBranch: req.DefaultBranch,
 		BaseRef:       req.BaseRef,
@@ -884,6 +895,8 @@ func createRunner(req executePlanRequest, o opts, log processor.Logger, holder *
 		MaxIterations:         resolveMaxIterations(o.MaxIterations, req.Config),
 		MaxExternalIterations: maxExtIter,
 		ReviewPatience:        reviewPatience,
+		Target:                req.Target,
+		EvidenceDir:           resolveEvidenceDir(req.Config, req.GitSvc),
 		Debug:                 o.Debug,
 		NoColor:               o.NoColor,
 		IterationDelayMs:      req.Config.IterationDelayMs,
@@ -921,7 +934,7 @@ func printStartupInfo(info startupInfo, colors *progress.Colors) {
 
 // runPlanMode executes interactive plan creation mode.
 // creates input collector, progress logger, and runs the plan creation loop.
-// after plan creation, prompts user to continue with implementation or exit.
+// after plan creation, prompts user to continue with execution or exit.
 func runPlanMode(ctx context.Context, o opts, req executePlanRequest, selector *plan.Selector) error {
 	if err := req.GitSvc.EnsureLocalGitignore(); err != nil {
 		return fmt.Errorf("ensure gitignore: %w", err)
@@ -985,6 +998,8 @@ func runPlanMode(ctx context.Context, o opts, req executePlanRequest, selector *
 		ProgressPath:     baseLog.Path(),
 		Mode:             processor.ModePlan,
 		MaxIterations:    maxIter,
+		Target:           req.Target,
+		EvidenceDir:      resolveEvidenceDir(req.Config, req.GitSvc),
 		Debug:            o.Debug,
 		NoColor:          o.NoColor,
 		IterationDelayMs: req.Config.IterationDelayMs,
@@ -1012,13 +1027,13 @@ func runPlanMode(ctx context.Context, o opts, req executePlanRequest, selector *
 		req.Colors.Info().Printf("\nplan creation completed in %s\n", elapsed)
 	}
 
-	// if no plan file found, can't continue to implementation
+	// if no plan file found, can't continue to execution
 	if planFile == "" {
 		return nil
 	}
 
-	// ask user if they want to continue with plan implementation
-	if !input.AskYesNo(ctx, "Continue with plan implementation?", os.Stdin, os.Stdout) {
+	// ask user if they want to continue with plan execution
+	if !input.AskYesNo(ctx, "Continue with plan execution?", os.Stdin, os.Stdout) {
 		return nil
 	}
 
@@ -1028,8 +1043,8 @@ func runPlanMode(ctx context.Context, o opts, req executePlanRequest, selector *
 		return fmt.Errorf("resolve plan file: %w", err)
 	}
 
-	// continue with plan implementation
-	req.Colors.Info().Printf("\ncontinuing with plan implementation...\n")
+	// continue with plan execution
+	req.Colors.Info().Printf("\ncontinuing with plan execution...\n")
 
 	// worktree mode: create worktree and run from there
 	if req.Config.WorktreeEnabled {
@@ -1038,6 +1053,7 @@ func runPlanMode(ctx context.Context, o opts, req executePlanRequest, selector *
 			Mode:          processor.ModeFull,
 			GitSvc:        req.GitSvc,
 			Config:        req.Config,
+			Target:        req.Target,
 			Colors:        req.Colors,
 			DefaultBranch: req.DefaultBranch,
 			BaseRef:       req.BaseRef,
@@ -1056,6 +1072,7 @@ func runPlanMode(ctx context.Context, o opts, req executePlanRequest, selector *
 		Mode:          processor.ModeFull,
 		GitSvc:        req.GitSvc,
 		Config:        req.Config,
+		Target:        req.Target,
 		Colors:        req.Colors,
 		DefaultBranch: req.DefaultBranch,
 		BaseRef:       req.BaseRef,
@@ -1235,6 +1252,12 @@ func startInterruptWatcher(ctx context.Context, cleanup func()) func() {
 // uses opts.*Set bools (populated by markFlagsSet) to detect explicitly-set zero values
 // so that e.g. --idle-timeout 0 can disable a non-zero config value.
 func applyCLIOverrides(o opts, cfg *config.Config) {
+	if o.TargetProfile != "" {
+		cfg.TargetProfile = o.TargetProfile
+	}
+	if o.EvidenceDir != "" {
+		cfg.EvidenceDir = o.EvidenceDir
+	}
 	if o.SkipFinalize {
 		cfg.FinalizeEnabled = false
 	}
@@ -1253,6 +1276,55 @@ func applyCLIOverrides(o opts, cfg *config.Config) {
 		cfg.IdleTimeout = o.IdleTimeout
 		cfg.IdleTimeoutSet = true
 	}
+}
+
+func loadTargetProfile(cfg *config.Config, repoRoot string) (*target.Profile, error) {
+	profilePath := cfg.TargetProfile
+	if profilePath == "" {
+		profilePath = filepath.Join(".ralphex", "target.yaml")
+	}
+	if !filepath.IsAbs(profilePath) {
+		profilePath = filepath.Join(repoRoot, profilePath)
+	}
+	if _, err := os.Stat(profilePath); err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("stat target profile: %w", err)
+	}
+	data, err := os.ReadFile(profilePath) //nolint:gosec // path is user-configured target metadata
+	if err != nil {
+		return nil, fmt.Errorf("read target profile: %w", err)
+	}
+	if !hasTargetProfileContent(data) {
+		return nil, nil
+	}
+	profile, err := target.Load(profilePath, repoRoot)
+	if err != nil {
+		return nil, fmt.Errorf("load target profile: %w", err)
+	}
+	return profile, nil
+}
+
+func hasTargetProfileContent(data []byte) bool {
+	for _, line := range strings.Split(string(data), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed != "" && !strings.HasPrefix(trimmed, "#") {
+			return true
+		}
+	}
+	return false
+}
+
+func resolveEvidenceDir(cfg *config.Config, gitSvc *git.Service) string {
+	evidenceDir := cfg.EvidenceDir
+	if evidenceDir == "" {
+		evidenceDir = "evidence"
+	}
+	if filepath.IsAbs(evidenceDir) || gitSvc == nil {
+		return evidenceDir
+	}
+	return filepath.Clean(filepath.Join(gitSvc.Root(), evidenceDir))
 }
 
 // isFlagSet returns true if the named CLI flag was explicitly provided on the command line.

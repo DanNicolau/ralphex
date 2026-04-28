@@ -9,6 +9,18 @@
 # this is required to support hex color values like #00ff00.
 
 # ------------------------------------------------------------------------------
+# target and evidence
+# ------------------------------------------------------------------------------
+
+# target_profile: YAML target metadata file
+# relative paths are resolved from the repository root
+target_profile = .ralphex/target.yaml
+
+# evidence_dir: directory where the harness stores evidence artifacts
+# relative paths are resolved from the repository root
+evidence_dir = evidence
+
+# ------------------------------------------------------------------------------
 # claude executor
 # ------------------------------------------------------------------------------
 
@@ -64,7 +76,7 @@ codex_timeout_ms = 3600000
 
 # codex_sandbox: sandbox mode for codex execution
 # available: read-only, workspace-write, danger-full-access
-# read-only: codex can read files but not write (safest for code review)
+# read-only: codex can read files but not write (safest for external review)
 # note: in docker, sandbox is auto-disabled (landlock doesn't work in containers)
 # default: read-only
 codex_sandbox = read-only
@@ -73,7 +85,7 @@ codex_sandbox = read-only
 # external review
 # ------------------------------------------------------------------------------
 
-# external_review_tool: which tool to use for external code review
+# external_review_tool: which tool to use for external pentest review
 # available: codex, custom, none
 # codex: use OpenAI Codex for external review (default)
 # custom: use a custom script specified by custom_review_script
@@ -173,7 +185,7 @@ task_retry_count = 1
 # default: docs/plans
 plans_dir = docs/plans
 
-# default_branch: override the auto-detected default branch used for code review
+# default_branch: override the auto-detected default branch used for review diffs
 # by default, ralphex detects the default branch from origin/HEAD or fallbacks to main/master,
 # set this to override for projects using non-standard branch names or Git flow
 # default_branch = dev

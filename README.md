@@ -8,13 +8,13 @@
   <a href="https://goreportcard.com/report/github.com/umputun/ralphex"><img src="https://goreportcard.com/badge/github.com/umputun/ralphex?v=2" alt="Go Report Card"></a>
 </p>
 
-<h2 align="center">Autonomous plan execution with Claude Code</h2>
+<h2 align="center">Autonomous hardware pentest harness with Claude Code</h2>
 
-*ralphex is a standalone CLI tool that runs in your terminal from the root of a git repository. It orchestrates Claude Code to execute implementation plans autonomously - no IDE plugins or cloud services required, just Claude Code and a single binary.*
+*ralphex is a standalone CLI tool for authorized hardware pentest projects. It runs from a git repository inside your lab VM and orchestrates Claude Code across target profiles, serial/network access, root filesystem copies, Ghidra context, evidence capture, and PoC-readiness review.*
 
-Claude Code is powerful but interactive - it requires you to watch, approve, and guide each step. For complex features spanning multiple tasks, this means hours of babysitting. Worse, as context fills up during long sessions, the model's quality degrades - it starts making mistakes, forgetting earlier decisions, and producing worse code.
+Claude Code is powerful but interactive - it requires you to watch, approve, and guide each step. For hardware assessments, that makes it easy to lose target context, miss evidence, or blur scope boundaries across long sessions.
 
-ralphex solves both problems. Each task executes in a fresh Claude Code session with minimal context, keeping the model sharp throughout the entire plan. Write a plan with tasks and validation commands, start ralphex, and walk away. Come back to find your feature implemented, reviewed, and committed - or check the progress log to see what it's doing.
+ralphex keeps each task in a fresh Claude Code session with explicit target metadata and evidence requirements. Write a plan with assessment tasks and validation commands, start ralphex, and review committed artifacts plus progress logs as the harness advances.
 
 <details markdown>
 <summary>Task Execution Screenshot</summary>
@@ -42,44 +42,45 @@ ralphex solves both problems. Each task executes in a fresh Claude Code session 
 - **Zero setup** - works out of the box with sensible defaults, no configuration required
 - **Autonomous task execution** - executes plan tasks one at a time with automatic retry
 - **Interactive plan creation** - create plans through dialogue with Claude via `--plan` flag
-- **Multi-phase code review** - 5 agents → codex → 2 agents review pipeline
+- **Multi-phase pentest review** - firmware, interface, evidence, PoC, and scope agents with external review support
 - **Custom review agents** - configurable agents with `{{agent:name}}` template system and user defined prompts
 - **Automatic branch creation** - creates git branch from plan filename
 - **Plan completion tracking** - moves completed plans to `completed/` folder
 - **Automatic commits** - commits after each task and review fix
 - **Real-time monitoring** - streaming output with timestamps, colors, and detailed logs
 - **Web dashboard** - browser-based real-time view with `--serve` flag
-- **Docker support** - run in isolated container for safer autonomous execution
 - **Notifications** - optional alerts on completion/failure via Telegram, Email, Slack, Webhook, or custom script
 - **Worktree isolation** - run multiple plans in parallel via `--worktree` flag
 - **Multiple modes** - full execution, tasks-only, review-only, external-only, or plan creation
+- **Hardware pentest harness** - target profiles, evidence capture, and firmware/interface review agents for authorized device assessments
 
 ## Quick Start
 
 Make sure ralphex is [installed](#installation) and your project is a git repository. You need a  [plan file](#plan-creation) in `docs/plans/`, for example:
 
 ```markdown
-# Plan: My Feature
+# Plan: Router Assessment Harness
 
 ## Validation Commands
-- `go test ./...`
+- `test -d evidence`
 
-### Task 1: Implement feature
-- [ ] Add the new functionality
-- [ ] Add tests
+### Task 1: Inventory exposed target surfaces
+- [ ] Read `.ralphex/target.yaml`
+- [ ] Record declared serial and network interfaces under `evidence/`
+- [ ] Identify rootfs and Ghidra artifacts available for later analysis
 ```
 
 Then run:
 
 ```bash
-ralphex docs/plans/my-feature.md
+ralphex docs/plans/device-assessment.md
 ```
 
-ralphex will create a branch, execute tasks, commit results, run multi-phase reviews, and move the plan to `completed/` when done.
+ralphex will create a branch, execute tasks, commit evidence/artifacts, run multi-phase pentest reviews, and move the plan to `completed/` when done.
 
 ## How It Works
 
-ralphex executes plans in four phases with automated code reviews, plus an optional finalize step.
+ralphex executes plans in four phases with automated pentest reviews, plus an optional finalize step.
 
 <details markdown>
 <summary>Execution Flow Diagram</summary>
@@ -98,21 +99,21 @@ ralphex executes plans in four phases with automated code reviews, plus an optio
 
 **Steering mid-run:** Press Ctrl+\ (SIGQUIT) during a task iteration to pause execution. ralphex cancels the current Claude session and prompts "press Enter to continue, Ctrl+C to abort". While paused, you can edit the plan file — on Enter, the same task re-runs with a fresh session that re-reads the plan. Press Ctrl+C to abort cleanly. Not available on Windows.
 
-### Phase 2: First Code Review
+### Phase 2: First Pentest Review
 
 Launches 5 review agents **in parallel** via Claude Code Task tool:
 
 | Agent | Purpose |
 |-------|---------|
-| `quality` | bugs, security issues, race conditions |
-| `implementation` | verifies code achieves stated goals |
-| `testing` | test coverage and quality |
-| `simplification` | detects over-engineering |
-| `documentation` | checks if docs need updates |
+| `firmware` | root filesystem and binary-analysis leads |
+| `interfaces` | serial and network workflow coverage |
+| `evidence` | evidence quality, reproducibility, and artifact hygiene |
+| `poc` | PoC-readiness and missing verification steps |
+| `scope` | authorization boundaries and safe handling |
 
 Claude verifies findings, fixes confirmed issues, and commits.
 
-*[Default agents](https://github.com/umputun/ralphex/tree/master/pkg/config/defaults/agents) provide common, language-agnostic review steps. They can be customized and tuned for your specific needs, languages, and workflows. See [Customization](#customization) for details.*
+*[Default agents](https://github.com/umputun/ralphex/tree/master/pkg/config/defaults/agents) provide hardware-pentest review steps. They can be customized and tuned for your specific targets, tools, and lab workflows. See [Customization](#customization) for details.*
 
 ### Phase 3: External Review (optional)
 
@@ -127,16 +128,16 @@ The loop terminates when: all issues resolved, max iterations reached, stalemate
 **Manual break:** Press Ctrl+\ (SIGQUIT) during the external review loop to terminate it immediately. The current executor run is cancelled via context cancellation. During the task phase, Ctrl+\ pauses instead — see [Phase 1: Task Execution](#phase-1-task-execution). Not available on Windows.
 
 Supported tools:
-- **codex** (default): OpenAI Codex for independent code review
+- **codex** (default): OpenAI Codex for independent pentest artifact review
 - **custom**: Your own script wrapping any AI (OpenRouter, local LLM, etc.)
 - **none**: Skip external review entirely
 
 See [Custom External Review](#custom-external-review) for details on using custom scripts.
 
-### Phase 4: Second Code Review
+### Phase 4: Second Pentest Review
 
-1. Launches 2 agents (`quality` + `implementation`) for final review
-2. Focuses on critical/major issues only
+1. Launches 3 agents (`evidence`, `poc`, `scope`) for final review
+2. Focuses on critical/major evidence, PoC, and scope issues only
 3. Iterates until no issues found
 4. Moves plan to `completed/` folder on success
 
@@ -216,6 +217,44 @@ ralphex --external-only
 
 Worktrees are automatically removed on successful completion. If a run is interrupted, the worktree directory may remain and can be reused or removed manually.
 
+### Hardware Pentesting Harness
+
+Use ralphex for authorized hardware targets where the harness should drive serial/network checks, root filesystem analysis, Ghidra context, evidence capture, and PoC-readiness review:
+
+```bash
+ralphex docs/plans/device-assessment.md
+```
+
+The plan/task/review engine is tuned for pentest work. Live serial and network actions are allowed when declared in the target profile, and every substantive target observation should be backed by evidence under `evidence/`.
+
+Create `.ralphex/target.yaml`:
+
+```yaml
+name: target-device
+scope: authorized lab target inside contained VM
+rootfs_path: /work/targets/device/rootfs
+ghidra_project: /work/targets/device/ghidra/project.gpr
+interfaces:
+  - name: uart0
+    type: serial
+    device: /dev/ttyUSB0
+    baud: 115200
+  - name: lan
+    type: network
+    host: 192.168.56.20
+    ports: [22, 80, 443]
+```
+
+Recommended VM-native config:
+
+```ini
+target_profile = .ralphex/target.yaml
+evidence_dir = evidence
+move_plan_on_completion = false
+```
+
+Docker remains available, but VM-native execution is usually better for hardware work because serial devices, lab networks, Ghidra projects, and filesystem dumps are already available inside the contained VM.
+
 ### Plan Creation
 
 Plans can be created in several ways:
@@ -248,7 +287,7 @@ QUESTION: Which cache backend?
 [10:31:00] continuing plan creation...
 [10:32:05] plan written to docs/plans/add-api-caching.md
 
-Continue with plan implementation?
+Continue with plan execution?
   > Yes, execute plan
     No, exit
 ```
@@ -438,7 +477,7 @@ Two images are published:
 | Tool | Version | Purpose |
 |------|---------|---------|
 | Claude Code | latest | AI coding assistant |
-| Codex | latest | External code review |
+| Codex | latest | External pentest review |
 | Node.js/npm | 24.x | Required for Claude Code |
 | Python/pip | 3.x | Scripts and automation |
 | git | 2.x | Version control |
@@ -532,6 +571,9 @@ ralphex --tasks-only docs/plans/feature.md
 # run in isolated git worktree (full and tasks-only modes only)
 ralphex --worktree docs/plans/feature.md
 
+# run with explicit target metadata and evidence capture locations
+ralphex --target-profile .ralphex/target.yaml --evidence-dir evidence docs/plans/device-assessment.md
+
 # override default branch for review diffs
 ralphex --review --base-ref develop
 ralphex --review --base-ref abc1234 --skip-finalize
@@ -577,6 +619,8 @@ ralphex --serve --port=3000 docs/plans/feature.md
 | `-m, --max-iterations` | Maximum task iterations | 50 |
 | `--max-external-iterations` | Override external review iteration limit (0 = auto) | 0 |
 | `--review-patience` | Terminate external review after N unchanged rounds (0 = disabled) | 0 |
+| `--target-profile` | Target profile YAML path | `.ralphex/target.yaml` |
+| `--evidence-dir` | Evidence directory | `evidence` |
 | `-r, --review` | Skip task execution, run full review pipeline | false |
 | `-e, --external-only` | Skip tasks and first review, run only external review loop | false |
 | `-c, --codex-only` | Alias for `--external-only` (deprecated) | false |
@@ -605,50 +649,48 @@ ralphex --serve --port=3000 docs/plans/feature.md
 Plans are markdown files with task sections. Each task has checkboxes that claude marks complete.
 
 ```markdown
-# Plan: Add User Authentication
+# Plan: Router UART and Firmware Triage
 
 ## Overview
-Add JWT-based authentication to the API.
+Inventory declared interfaces, preserve evidence, and identify PoC-ready follow-up paths without implementing the final PoC.
 
 ## Validation Commands
-- `go test ./...`
-- `golangci-lint run`
+- `test -d evidence`
+- `test -f .ralphex/target.yaml`
 
-### Task 1: Add auth middleware
-- [ ] Create JWT validation middleware
-- [ ] Add to router for protected routes
-- [ ] Add tests
-- [ ] Mark completed
+### Task 1: Capture target interface inventory
+- [ ] Read `.ralphex/target.yaml`
+- [ ] Save serial and network interface inventory under `evidence/task-1/`
+- [ ] Note scope assumptions and unavailable interfaces
 
-### Task 2: Add login endpoint
-- [ ] Create /api/login handler
-- [ ] Return JWT on successful auth
-- [ ] Add tests
-- [ ] Mark completed
+### Task 2: Triage root filesystem leads
+- [ ] Identify relevant init scripts, services, configs, and binaries
+- [ ] Save exact paths and commands under `evidence/task-2/`
+- [ ] Record unresolved Ghidra follow-up items
 ```
 
 **Requirements:**
 - Task headers must use `### Task N:` or `### Iteration N:` format (N can be integer or non-integer like `2.5`, `2a`)
 - Checkboxes: `- [ ]` (incomplete) or `- [x]` (completed)
 - Checkboxes belong only in Task sections (`### Task N:` or `### Iteration N:`). Do not put checkboxes in Success criteria, Overview, or Context — they cause extra loop iterations. The agent handles them gracefully when present, but plan authors should avoid them for best behavior.
-- Include `## Validation Commands` section with test/lint commands
+- Include `## Validation Commands` section with reproducibility checks where applicable
 - Place plans in `docs/plans/` directory (configurable via `plans_dir`)
 
 ## Review Agents
 
-The review pipeline is fully customizable. ralphex ships with sensible defaults that work for any language, but you can modify agents, add new ones, or replace prompts entirely to match your specific workflow.
+The review pipeline is fully customizable. ralphex ships with hardware-pentest defaults, but you can modify agents, add new ones, or replace prompts entirely to match a specific target, lab, or evidence workflow.
 
 ### Default Agents
 
-These 5 agents cover common review concerns and work well out of the box. Customize or replace them based on your needs:
+These 5 agents cover the default hardware-pentest workflow. Customize or replace them based on your needs:
 
 | Agent | Phase | Purpose |
 |-------|-------|---------|
-| `quality` | 1st & 2nd | bugs, security issues, race conditions |
-| `implementation` | 1st & 2nd | verifies code achieves stated goals |
-| `testing` | 1st only | test coverage and quality |
-| `simplification` | 1st only | detects over-engineering |
-| `documentation` | 1st only | checks if docs need updates |
+| `firmware` | 1st only | root filesystem, firmware, and Ghidra analysis leads |
+| `interfaces` | 1st only | serial and network interface coverage |
+| `evidence` | 1st & 2nd | reproducible evidence and artifact hygiene |
+| `poc` | 1st & 2nd | PoC-readiness, exploitability assumptions, and missing validation |
+| `scope` | 1st & 2nd | authorization boundaries and safe handling |
 
 ### Agent Options (Frontmatter)
 
@@ -659,7 +701,7 @@ Agent files support optional YAML frontmatter for per-agent configuration:
 model: haiku
 agent: code-reviewer
 ---
-Review the code for quality issues...
+Review the target assessment for evidence and scope issues...
 ```
 
 | Option | Values | Description |
@@ -679,7 +721,7 @@ Custom prompt files support variable expansion. All variables use the `{{VARIABL
 |----------|-------------|---------------|
 | `{{PLAN_FILE}}` | Path to the plan file being executed | `docs/plans/feature.md` |
 | `{{PROGRESS_FILE}}` | Path to the progress log file | `.ralphex/progress/progress-feature.txt` |
-| `{{GOAL}}` | Human-readable goal description | `implementation of plan at docs/plans/feature.md` |
+| `{{GOAL}}` | Human-readable goal description | `assessment plan at docs/plans/device-assessment.md` |
 | `{{DEFAULT_BRANCH}}` | Default branch name (overridable via `--base-ref` or `default_branch` config) | `main`, `master`, `origin/main` |
 | `{{agent:name}}` | Expands to Task tool instructions for the named agent | (see below) |
 
@@ -689,9 +731,9 @@ Reference agents in prompt files using `{{agent:name}}` syntax:
 
 ```
 Launch the following review agents in parallel:
-{{agent:quality}}
-{{agent:implementation}}
-{{agent:testing}}
+{{agent:firmware}}
+{{agent:interfaces}}
+{{agent:evidence}}
 ```
 
 Each `{{agent:name}}` expands to Task tool instructions that tell Claude Code to run that agent. Variables inside agent content are also expanded, so agents can use `{{DEFAULT_BRANCH}}` or other variables.
@@ -713,12 +755,12 @@ The entire system is designed for customization - both task execution and review
 
 **Prompt files** (`~/.config/ralphex/prompts/`):
 - `task.txt` - task execution prompt
-- `review_first.txt` - comprehensive review (default: 5 language-agnostic agents - quality, implementation, testing, simplification, documentation; customizable)
+- `review_first.txt` - comprehensive review (default: firmware, interfaces, evidence, poc, scope; customizable)
 - `codex.txt` - codex evaluation prompt (Claude evaluates codex output)
 - `codex_review.txt` - codex review prompt (sent to codex external review tool)
 - `custom_review.txt` - custom external review prompt (sent to custom review script)
 - `custom_eval.txt` - custom evaluation prompt (Claude evaluates custom tool output)
-- `review_second.txt` - final review, critical/major issues only (default: 2 agents - quality, implementation; customizable)
+- `review_second.txt` - final review, critical/major issues only (default: evidence, poc, scope; customizable)
 - `make_plan.txt` - interactive plan creation prompt
 - `finalize.txt` - optional finalize step prompt (disabled by default)
 
@@ -737,9 +779,9 @@ Files containing *only* comment lines (every line starts with `#`) are treated a
 Note: Inline comments are not supported (`text # comment` keeps the entire line).
 
 **Examples:**
-- Add a security-focused agent for fintech projects
-- Remove `{{agent:simplification}}` from prompt files if over-engineering isn't a concern
-- Create language-specific agents (Python linting, TypeScript types)
+- Add a hardware-specific agent for JTAG/SWD, Bluetooth, CAN, or RF workflows
+- Remove `{{agent:firmware}}` from prompt files if the target has no filesystem or binary-analysis scope
+- Create tool-specific agents for Ghidra, binwalk, nmap, or serial-console workflows
 - Modify prompts to change how many agents run per phase
 
 **Using Claude Code agents directly:**
@@ -749,9 +791,9 @@ Instead of creating agent files, you can reference agents installed in your Clau
 ```txt
 # in review_first.txt - just list agent names with their prompts
 Agents to launch:
-1. qa-expert - "Review for bugs and security issues"
-2. go-test-expert - "Review test coverage and quality"
-3. go-smells-expert - "Review for code smells"
+1. ghidra-expert - "Review binary-analysis leads and unresolved firmware questions"
+2. serial-console-expert - "Review UART interaction steps and captured evidence"
+3. poc-readiness-expert - "Review whether the current artifacts are sufficient for a later proof of concept"
 ```
 
 ## Requirements
@@ -796,6 +838,7 @@ Projects can override global settings with a `.ralphex/` directory in the projec
 project/
 ├── .ralphex/           # optional, project-local config
 │   ├── config          # overrides specific settings
+│   ├── target.yaml     # target metadata template
 │   ├── prompts/        # custom prompts for this project
 │   └── agents/         # custom agents for this project
 ```
@@ -815,6 +858,8 @@ Use `--config-dir` or `RALPHEX_CONFIG_DIR` to override the global config locatio
 |--------|-------------|---------|
 | `claude_command` | Claude CLI command | `claude` |
 | `claude_args` | Claude CLI arguments | `--dangerously-skip-permissions --output-format stream-json --verbose` |
+| `target_profile` | Target profile YAML path | `.ralphex/target.yaml` |
+| `evidence_dir` | Evidence directory | `evidence` |
 | `task_model` | Model for task execution as `model[:effort]` (e.g., `opus`, `opus:high`, `:medium`). Effort: `low`, `medium`, `high`, `xhigh`, `max`. Appended as `--model <m>` and/or `--effort <e>` to `claude_command`; custom wrappers may ignore or implement the flags | empty |
 | `review_model` | Model for review phases as `model[:effort]`. Falls back to `task_model` if empty. Same syntax and wrapper behavior as `task_model` | empty |
 | `codex_enabled` | Enable codex review phase | `true` |
@@ -865,7 +910,7 @@ Place custom prompt files in `~/.config/ralphex/prompts/` to override the built-
 
 ### Custom External Review
 
-Use your own AI tool for external code review instead of codex. This allows integration with OpenRouter, local LLMs, or any custom pipeline.
+Use your own AI tool for external pentest review instead of codex. This allows integration with OpenRouter, local LLMs, or any custom pipeline.
 
 **Configuration:**
 
@@ -1080,18 +1125,18 @@ Agents define *what* to check (review instructions). Prompts define *how* the wo
 
 **Can I run a custom step before or after all tasks complete?**
 
-Yes. Customize `prompts/task.txt` to inject extra steps at any point in the task lifecycle. A common pattern is adding a "gate step" that runs after all tasks are done but before signaling completion. For example, to run a code smells check after the last task:
+Yes. Customize `prompts/task.txt` to inject extra steps at any point in the task lifecycle. A common pattern is adding a "gate step" that runs after all tasks are done but before signaling completion. For example, to run an evidence completeness check after the last task:
 
 ```txt
 STEP 3 - COMPLETE (after validation passes):
 - ...existing steps...
 - If NO more [ ] checkboxes in the entire plan, proceed to STEP 4
 
-STEP 4 - STYLE CHECK (only when all tasks are done):
-- Use /smells skill to analyze all files changed on this branch
-- Fix all reported style and code quality issues
-- Run tests and linter again to verify fixes
-- Commit fixes if any: fix: address code smell findings
+STEP 4 - EVIDENCE CHECK (only when all tasks are done):
+- Inspect evidence directories for missing commands, outputs, timestamps, and interface notes
+- Fix weak references or add explicit unresolved gaps
+- Run reproducibility checks again
+- Commit fixes if any: fix: address evidence completeness gaps
 - Output exactly: <<<RALPHEX:ALL_TASKS_DONE>>>
 ```
 
@@ -1202,7 +1247,7 @@ ralphex works standalone from the terminal. Optionally, you can add slash comman
 | Command | Description |
 |---------|-------------|
 | `/ralphex` | Launch and monitor ralphex execution with interactive mode/plan selection |
-| `/ralphex-plan` | Create structured implementation plans with guided context gathering |
+| `/ralphex-plan` | Create structured assessment plans with guided context gathering |
 | `/ralphex-update` | Smart-merge updated embedded defaults into customized prompts/agents |
 
 ### Installation

@@ -105,6 +105,17 @@ func (d *defaultsInstaller) Install(configDir string) error {
 		return fmt.Errorf("install default agents: %w", err)
 	}
 
+	targetPath := filepath.Join(configDir, "target.yaml")
+	if shouldOverwrite(targetPath) {
+		data, err := d.embedFS.ReadFile("defaults/target.yaml")
+		if err != nil {
+			return fmt.Errorf("read embedded target profile: %w", err)
+		}
+		if err := os.WriteFile(targetPath, []byte(commentOutContent(string(data))), 0o600); err != nil {
+			return fmt.Errorf("write target profile: %w", err)
+		}
+	}
+
 	gitignorePath := filepath.Join(configDir, ".gitignore")
 	if _, err := os.Stat(gitignorePath); os.IsNotExist(err) {
 		if err := os.WriteFile(gitignorePath, []byte(".gitignore\nprogress/\nworktrees/\n"), 0o644); err != nil { //nolint:gosec // .gitignore needs world-readable
@@ -599,6 +610,14 @@ func DumpDefaults(dir string) error {
 	// dump agents
 	if err := installer.dumpEmbeddedDir(filepath.Join(dir, "agents"), "defaults/agents"); err != nil {
 		return fmt.Errorf("dump agents: %w", err)
+	}
+
+	targetData, err := installer.embedFS.ReadFile("defaults/target.yaml")
+	if err != nil {
+		return fmt.Errorf("read embedded target profile: %w", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "target.yaml"), targetData, 0o600); err != nil {
+		return fmt.Errorf("write target profile: %w", err)
 	}
 
 	return nil

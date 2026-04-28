@@ -1339,12 +1339,13 @@ func TestDumpDefaults(t *testing.T) {
 
 		// verify config exists
 		assert.FileExists(t, filepath.Join(tmpDir, "config"))
+		assert.FileExists(t, filepath.Join(tmpDir, "target.yaml"))
 
 		// verify specific prompt file exists
 		assert.FileExists(t, filepath.Join(tmpDir, "prompts", "task.txt"))
 
 		// verify specific agent file exists
-		assert.FileExists(t, filepath.Join(tmpDir, "agents", "quality.txt"))
+		assert.FileExists(t, filepath.Join(tmpDir, "agents", "evidence.txt"))
 	})
 
 	t.Run("config_has_raw_content", func(t *testing.T) {
@@ -1373,6 +1374,32 @@ func TestDumpDefaults(t *testing.T) {
 
 		err := dumpDefaults(filepath.Join(blockingFile, "sub"))
 		require.Error(t, err)
+	})
+}
+
+func TestHasTargetProfileContent(t *testing.T) {
+	assert.False(t, hasTargetProfileContent([]byte("# name: router\n\n# scope: lab\n")))
+	assert.False(t, hasTargetProfileContent([]byte(" \n\t\n")))
+	assert.True(t, hasTargetProfileContent([]byte("# template\nname: router\nscope: lab\n")))
+}
+
+func TestLoadTargetProfile(t *testing.T) {
+	t.Run("missing profile is optional", func(t *testing.T) {
+		repoRoot := t.TempDir()
+		profile, err := loadTargetProfile(&config.Config{TargetProfile: ".ralphex/target.yaml"}, repoRoot)
+		require.NoError(t, err)
+		assert.Nil(t, profile)
+	})
+
+	t.Run("commented template is ignored", func(t *testing.T) {
+		repoRoot := t.TempDir()
+		profilePath := filepath.Join(repoRoot, ".ralphex", "target.yaml")
+		require.NoError(t, os.MkdirAll(filepath.Dir(profilePath), 0o700))
+		require.NoError(t, os.WriteFile(profilePath, []byte("# name: router\n# scope: lab\n"), 0o600))
+
+		profile, err := loadTargetProfile(&config.Config{TargetProfile: ".ralphex/target.yaml"}, repoRoot)
+		require.NoError(t, err)
+		assert.Nil(t, profile)
 	})
 }
 

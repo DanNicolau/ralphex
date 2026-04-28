@@ -366,6 +366,10 @@ func TestLogger_PhaseColors(t *testing.T) {
 	l, err := NewLogger(Config{Mode: "full", Branch: "test"}, testColors(), holder)
 	require.NoError(t, err)
 	defer func() { _ = l.Close() }()
+	l.colors.Timestamp().EnableColor()
+	l.colors.ForPhase(status.PhaseTask).EnableColor()
+	l.colors.ForPhase(status.PhaseReview).EnableColor()
+	l.colors.ForPhase(status.PhaseCodex).EnableColor()
 
 	var buf bytes.Buffer
 	l.stdout = &buf

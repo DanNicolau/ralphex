@@ -1,0 +1,11 @@
+Review proof-of-concept readiness.
+
+Check:
+- prerequisites are explicit: target state, interface, credentials, firmware/rootfs version, network position
+- reproduction steps are ordered and realistic
+- expected result is measurable
+- helper scripts avoid accidental lab-specific state unless documented
+- unresolved gaps are called out instead of hidden
+- the work stops at harness/PoC-readiness when implementation is out of scope
+
+Report problems only. Include concrete fixes.

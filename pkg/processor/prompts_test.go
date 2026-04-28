@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/umputun/ralphex/pkg/config"
+	"github.com/umputun/ralphex/pkg/target"
 )
 
 func TestRunner_replacePromptVariables_TaskPrompt(t *testing.T) {
@@ -22,7 +23,7 @@ func TestRunner_replacePromptVariables_TaskPrompt(t *testing.T) {
 	assert.Contains(t, prompt, "<<<RALPHEX:ALL_TASKS_DONE>>>")
 	assert.Contains(t, prompt, "<<<RALPHEX:TASK_FAILED>>>")
 	assert.Contains(t, prompt, "ONE Task section per iteration")
-	assert.Contains(t, prompt, "STOP HERE")
+	assert.Contains(t, prompt, "Evidence directory")
 }
 
 func TestRunner_replacePromptVariables_ReviewFirstPrompt(t *testing.T) {
@@ -36,11 +37,10 @@ func TestRunner_replacePromptVariables_ReviewFirstPrompt(t *testing.T) {
 		assert.Contains(t, prompt, "git diff main...HEAD")
 		assert.Contains(t, prompt, "<<<RALPHEX:REVIEW_DONE>>>")
 		assert.Contains(t, prompt, "<<<RALPHEX:TASK_FAILED>>>")
-		// verify expanded agent content from the 5 agents
 		assert.Contains(t, prompt, "Use the Task tool to launch a general-purpose agent")
-		assert.Contains(t, prompt, "security issues")          // from quality agent
-		assert.Contains(t, prompt, "achieves the stated goal") // from implementation agent
-		assert.Contains(t, prompt, "test coverage")            // from testing agent
+		assert.Contains(t, prompt, "root filesystem analysis")
+		assert.Contains(t, prompt, "evidence quality")
+		assert.Contains(t, prompt, "proof-of-concept readiness")
 		// verify no unsubstituted template variables remain
 		assert.NotContains(t, prompt, "{{DEFAULT_BRANCH}}")
 	})
@@ -75,12 +75,10 @@ func TestRunner_replacePromptVariables_ReviewSecondPrompt(t *testing.T) {
 		assert.Contains(t, prompt, "git diff main...HEAD")
 		assert.Contains(t, prompt, "<<<RALPHEX:REVIEW_DONE>>>")
 		assert.Contains(t, prompt, "<<<RALPHEX:TASK_FAILED>>>")
-		// verify expanded agent content from quality and implementation agents
 		assert.Contains(t, prompt, "Use the Task tool to launch a general-purpose agent")
-		assert.Contains(t, prompt, "security issues")          // from quality agent
-		assert.Contains(t, prompt, "achieves the stated goal") // from implementation agent
-		// should NOT have testing agent (only 2 agents for second pass)
-		assert.NotContains(t, prompt, "test coverage")
+		assert.Contains(t, prompt, "evidence quality")
+		assert.Contains(t, prompt, "proof-of-concept readiness")
+		assert.Contains(t, prompt, "authorization and scope control")
 		// verify no unsubstituted template variables remain
 		assert.NotContains(t, prompt, "{{DEFAULT_BRANCH}}")
 	})
@@ -119,9 +117,8 @@ func TestRunner_buildCodexEvaluationPrompt(t *testing.T) {
 
 	assert.Contains(t, prompt, findings)
 	assert.Contains(t, prompt, "<<<RALPHEX:CODEX_REVIEW_DONE>>>")
-	assert.Contains(t, prompt, "Codex reviewed the code")
-	assert.Contains(t, prompt, "Valid issues")
-	assert.Contains(t, prompt, "Invalid/irrelevant issues")
+	assert.Contains(t, prompt, "External pentest review evaluation")
+	assert.Contains(t, prompt, "Do not fabricate evidence")
 }
 
 func TestRunner_replacePromptVariables_CustomTaskPrompt(t *testing.T) {
@@ -136,6 +133,32 @@ func TestRunner_replacePromptVariables_CustomTaskPrompt(t *testing.T) {
 	assert.NotContains(t, prompt, "<<<RALPHEX:ALL_TASKS_DONE>>>")
 }
 
+func TestRunner_replacePromptVariables_PentestVariables(t *testing.T) {
+	appCfg := &config.Config{TaskPrompt: "Target {{TARGET_NAME}}\n{{TARGET_SCOPE}}\n{{INTERFACES}}\n{{ROOTFS_PATH}}\n{{GHIDRA_PROJECT}}\n{{EVIDENCE_DIR}}"}
+	r := &Runner{cfg: Config{
+		EvidenceDir: "/repo/evidence",
+		Target: &target.Profile{
+			Name:          "router-a",
+			Scope:         "authorized lab target",
+			RootFSPath:    "/repo/rootfs",
+			GhidraProject: "/repo/router.gpr",
+			Interfaces: []target.Interface{
+				{Name: "uart0", Type: "serial", Device: "/dev/ttyUSB0", Baud: 115200},
+			},
+		},
+		AppConfig: appCfg,
+	}}
+
+	prompt := r.replacePromptVariables(appCfg.TaskPrompt)
+
+	assert.Contains(t, prompt, "Target router-a")
+	assert.Contains(t, prompt, "authorized lab target")
+	assert.Contains(t, prompt, "uart0 (serial) device=/dev/ttyUSB0 baud=115200")
+	assert.Contains(t, prompt, "/repo/rootfs")
+	assert.Contains(t, prompt, "/repo/router.gpr")
+	assert.Contains(t, prompt, "/repo/evidence")
+}
+
 func TestRunner_replacePromptVariables_CustomReviewFirstPrompt(t *testing.T) {
 	appCfg := &config.Config{
 		ReviewFirstPrompt: "Custom first review for {{GOAL}}",
@@ -145,7 +168,7 @@ func TestRunner_replacePromptVariables_CustomReviewFirstPrompt(t *testing.T) {
 		r := &Runner{cfg: Config{PlanFile: "docs/plans/test.md", AppConfig: appCfg}}
 		prompt := r.replacePromptVariables(appCfg.ReviewFirstPrompt)
 
-		assert.Equal(t, "Custom first review for implementation of plan at docs/plans/test.md", prompt)
+		assert.Equal(t, "Custom first review for assessment plan at docs/plans/test.md", prompt)
 	})
 
 	t.Run("without plan file uses default branch", func(t *testing.T) {
@@ -170,7 +193,7 @@ func TestRunner_replacePromptVariables_CustomReviewSecondPrompt(t *testing.T) {
 	r := &Runner{cfg: Config{PlanFile: "docs/plans/test.md", AppConfig: appCfg}}
 	prompt := r.replacePromptVariables(appCfg.ReviewSecondPrompt)
 
-	assert.Equal(t, "Custom second review for implementation of plan at docs/plans/test.md", prompt)
+	assert.Equal(t, "Custom second review for assessment plan at docs/plans/test.md", prompt)
 }
 
 func TestRunner_buildCodexEvaluationPrompt_CustomPrompt(t *testing.T) {
@@ -180,7 +203,7 @@ func TestRunner_buildCodexEvaluationPrompt_CustomPrompt(t *testing.T) {
 	r := &Runner{cfg: Config{PlanFile: "docs/plans/test.md", AppConfig: appCfg}}
 	prompt := r.buildCodexEvaluationPrompt("found bug in main.go")
 
-	assert.Equal(t, "Custom codex evaluation with output: found bug in main.go for implementation of plan at docs/plans/test.md", prompt)
+	assert.Equal(t, "Custom codex evaluation with output: found bug in main.go for assessment plan at docs/plans/test.md", prompt)
 }
 
 func TestRunner_replacePromptVariables(t *testing.T) {
@@ -193,7 +216,7 @@ func TestRunner_replacePromptVariables(t *testing.T) {
 	}{
 		{name: "plan file variable", input: "Plan: {{PLAN_FILE}}", planFile: "docs/plans/test.md", progressPath: "", expected: "Plan: docs/plans/test.md"},
 		{name: "progress file variable", input: "Progress: {{PROGRESS_FILE}}", planFile: "docs/plans/test.md", progressPath: "prog.txt", expected: "Progress: prog.txt"},
-		{name: "goal variable", input: "Goal: {{GOAL}}", planFile: "docs/plans/test.md", progressPath: "", expected: "Goal: implementation of plan at docs/plans/test.md"},
+		{name: "goal variable", input: "Goal: {{GOAL}}", planFile: "docs/plans/test.md", progressPath: "", expected: "Goal: assessment plan at docs/plans/test.md"},
 		{name: "multiple variables", input: "{{PLAN_FILE}} -> {{PROGRESS_FILE}}", planFile: "docs/plans/test.md", progressPath: "p.txt", expected: "docs/plans/test.md -> p.txt"},
 		{name: "no variables", input: "plain text", planFile: "docs/plans/test.md", progressPath: "", expected: "plain text"},
 	}
@@ -450,7 +473,7 @@ func TestRunner_expandAgentReferences_MixedVariables(t *testing.T) {
 	result := r.replacePromptVariables(prompt)
 
 	assert.Contains(t, result, "Plan: docs/plans/test.md")
-	assert.Contains(t, result, "Goal: implementation of plan at docs/plans/test.md")
+	assert.Contains(t, result, "Goal: assessment plan at docs/plans/test.md")
 	assert.Contains(t, result, "review the code")
 	assert.NotContains(t, result, "{{agent:reviewer}}")
 }
@@ -505,7 +528,7 @@ func TestRunner_expandAgentReferences_ExpandsVariablesInContent(t *testing.T) {
 
 		assert.Contains(t, result, "review changes on main")
 		assert.Contains(t, result, "plan: docs/plan.md")
-		assert.Contains(t, result, "goal: implementation of plan at docs/plan.md")
+		assert.Contains(t, result, "goal: assessment plan at docs/plan.md")
 		assert.NotContains(t, result, "{{DEFAULT_BRANCH}}")
 		assert.NotContains(t, result, "{{PLAN_FILE}}")
 		assert.NotContains(t, result, "{{GOAL}}")
@@ -749,7 +772,7 @@ func TestRunner_replaceVariablesWithIteration(t *testing.T) {
 
 		assert.Contains(t, result, "Plan: docs/plans/test.md")
 		assert.Contains(t, result, "Progress: progress.txt")
-		assert.Contains(t, result, "Goal: implementation of plan at docs/plans/test.md")
+		assert.Contains(t, result, "Goal: assessment plan at docs/plans/test.md")
 		assert.Contains(t, result, "Branch: develop")
 		assert.Contains(t, result, "Diff: git diff develop...HEAD")
 		assert.NotContains(t, result, "{{")
@@ -853,7 +876,7 @@ func TestRunner_buildCustomReviewPrompt(t *testing.T) {
 
 		prompt := r.buildCustomReviewPrompt(true, "")
 
-		assert.Contains(t, prompt, "implementation of plan at docs/plans/feature.md")
+		assert.Contains(t, prompt, "assessment plan at docs/plans/feature.md")
 		assert.Contains(t, prompt, "git diff develop...HEAD")
 		assert.Contains(t, prompt, "Branch: develop")
 	})
@@ -901,7 +924,7 @@ func TestRunner_buildCustomEvaluationPrompt(t *testing.T) {
 
 		prompt := r.buildCustomEvaluationPrompt("security issue found")
 
-		assert.Equal(t, "Evaluate output: security issue found. Goal: implementation of plan at docs/plans/test.md", prompt)
+		assert.Equal(t, "Evaluate output: security issue found. Goal: assessment plan at docs/plans/test.md", prompt)
 	})
 }
 
@@ -951,14 +974,14 @@ func TestRunner_replaceVariablesWithIteration_PreviousReviewContext(t *testing.T
 
 	t.Run("agent refs in claude response not expanded", func(t *testing.T) {
 		r := &Runner{cfg: Config{DefaultBranch: "main", AppConfig: &config.Config{
-			CustomAgents: []config.CustomAgent{{Name: "quality", Prompt: "check quality"}},
+			CustomAgents: []config.CustomAgent{{Name: "evidence", Prompt: "check evidence"}},
 		}}}
 		prompt := "Review:\n{{PREVIOUS_REVIEW_CONTEXT}}"
-		result := r.replaceVariablesWithIteration(prompt, false, "use {{agent:quality}} for analysis")
+		result := r.replaceVariablesWithIteration(prompt, false, "use {{agent:evidence}} for analysis")
 
 		// agent ref in prompt template should be expanded (none here), but agent ref
 		// in claude response must stay as literal text - prevents prompt injection
-		assert.Contains(t, result, "{{agent:quality}}")
+		assert.Contains(t, result, "{{agent:evidence}}")
 		assert.NotContains(t, result, "subagent_type")
 	})
 }
@@ -1027,7 +1050,7 @@ func TestRunner_buildCodexPrompt(t *testing.T) {
 
 		prompt := r.buildCodexPrompt(true, "")
 
-		assert.Contains(t, prompt, "implementation of plan at docs/plans/feature.md")
+		assert.Contains(t, prompt, "assessment plan at docs/plans/feature.md")
 		assert.NotContains(t, prompt, "{{GOAL}}")
 	})
 
@@ -1040,12 +1063,12 @@ func TestRunner_buildCodexPrompt(t *testing.T) {
 		}, log: newMockLogger("")}
 
 		// simulate claude response containing agent template variable (potential prompt injection)
-		response := "I used {{agent:quality}} to check and {{agent:testing}} found issues"
+		response := "I used {{agent:evidence}} to check and {{agent:poc}} found issues"
 		prompt := r.buildCodexPrompt(false, response)
 
 		// agent refs must remain as literal text, not expanded into Task tool instructions
-		assert.Contains(t, prompt, "{{agent:quality}}")
-		assert.Contains(t, prompt, "{{agent:testing}}")
+		assert.Contains(t, prompt, "{{agent:evidence}}")
+		assert.Contains(t, prompt, "{{agent:poc}}")
 		assert.NotContains(t, prompt, "subagent_type")
 	})
 
@@ -1060,7 +1083,7 @@ func TestRunner_buildCodexPrompt(t *testing.T) {
 		}, log: newMockLogger("")}
 
 		prompt := r.buildCodexPrompt(true, "")
-		assert.Contains(t, prompt, "implementation of plan at docs/plans/feature.md")
+		assert.Contains(t, prompt, "assessment plan at docs/plans/feature.md")
 		assert.Contains(t, prompt, "git diff develop...HEAD")
 		assert.Contains(t, prompt, "Branch: develop")
 		assert.NotContains(t, prompt, "{{")
@@ -1131,7 +1154,7 @@ func TestRunner_replaceBaseVariables_CommitTrailer(t *testing.T) {
 
 		result := r.replacePromptVariables("Task: {{GOAL}}")
 
-		assert.Contains(t, result, "implementation of plan at docs/plans/test.md")
+		assert.Contains(t, result, "assessment plan at docs/plans/test.md")
 		assert.Contains(t, result, "Co-authored-by: test <test@test.com>")
 	})
 

@@ -15,6 +15,9 @@ import (
 // set in config. This allows distinguishing explicit false/0 from "not set", enabling
 // proper merge behavior where local config can override global config with zero values.
 type Values struct {
+	TargetProfile string // path to target metadata file
+	EvidenceDir   string // directory for evidence
+
 	ClaudeCommand           string
 	ClaudeArgs              string
 	TaskModel               string   // model for task execution (e.g., "opus", "sonnet", "haiku")
@@ -175,6 +178,13 @@ func (vl *valuesLoader) parseValuesFromBytes(data []byte) (Values, error) {
 
 	var values Values
 	section := cfg.Section("") // default section (no section header)
+
+	if key, err := section.GetKey("target_profile"); err == nil {
+		values.TargetProfile = expandTilde(strings.TrimSpace(key.String()))
+	}
+	if key, err := section.GetKey("evidence_dir"); err == nil {
+		values.EvidenceDir = expandTilde(strings.TrimSpace(key.String()))
+	}
 
 	// claude settings
 	if key, err := section.GetKey("claude_command"); err == nil {
@@ -429,6 +439,12 @@ func (vl *valuesLoader) parseIdleTimeout(section *ini.Section, values *Values) e
 
 // mergeFrom merges non-empty values from src into dst.
 func (dst *Values) mergeFrom(src *Values) {
+	if src.TargetProfile != "" {
+		dst.TargetProfile = src.TargetProfile
+	}
+	if src.EvidenceDir != "" {
+		dst.EvidenceDir = src.EvidenceDir
+	}
 	if src.ClaudeCommand != "" {
 		dst.ClaudeCommand = src.ClaudeCommand
 	}

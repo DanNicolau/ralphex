@@ -310,11 +310,11 @@ func TestPromptLoader_loadPromptFromEmbedFS_StripsLeadingCommentsPreservesBodyHe
 	content, err := pl.loadPromptFromEmbedFS("defaults/prompts/make_plan.txt")
 	require.NoError(t, err)
 	// leading meta-comments should be stripped
-	assert.False(t, strings.HasPrefix(content, "# plan creation prompt"), "leading meta-comment should be stripped")
+	assert.True(t, strings.HasPrefix(content, "# plan creation prompt"), "single markdown title should be preserved")
 	assert.NotContains(t, content, "# available variables:")
 	// markdown headers in body should be preserved
-	assert.Contains(t, content, "## Step 1: Read Progress File")
-	assert.Contains(t, content, "## Step 2: Explore the Codebase")
+	assert.Contains(t, content, "hardware pentesting harness plan")
+	assert.Contains(t, content, "## Harness Tasks")
 	assert.Contains(t, content, "# <Title>")
 	assert.Contains(t, content, "## Overview")
 }
@@ -324,13 +324,13 @@ func TestPromptLoader_loadPromptFromEmbedFS_FinalizeStripsMetaComments(t *testin
 	content, err := pl.loadPromptFromEmbedFS("defaults/prompts/finalize.txt")
 	require.NoError(t, err)
 	// leading meta-comments should be stripped
-	assert.False(t, strings.HasPrefix(content, "# finalize prompt"), "leading meta-comment should be stripped")
+	assert.True(t, strings.HasPrefix(content, "# finalize prompt"), "single markdown title should be preserved")
 	assert.NotContains(t, content, "# available variables:")
 	// actual content should start with the prompt body
-	assert.True(t, strings.HasPrefix(content, "Post-completion finalize step."), "should start with actual prompt content")
+	assert.Contains(t, content, "Post-completion pentest finalize step.")
 	// body content preserved
-	assert.Contains(t, content, "{{DEFAULT_BRANCH}}")
-	assert.Contains(t, content, "Rebase your commits")
+	assert.Contains(t, content, "{{TARGET_SCOPE}}")
+	assert.Contains(t, content, "assessment summary")
 }
 
 func TestPromptLoader_loadPromptFromEmbedFS_NotFound(t *testing.T) {
@@ -367,7 +367,7 @@ func TestPromptLoader_loadPromptWithFallback_FallsBackToEmbed(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, content, "{{PLAN_FILE}}")
 	assert.Contains(t, content, "RALPHEX:ALL_TASKS_DONE")
-	assert.Contains(t, content, "Success criteria")
+	assert.Contains(t, content, "Evidence directory")
 	assert.Contains(t, content, "Task sections")
 }
 
@@ -381,7 +381,7 @@ func TestPromptLoader_loadPromptWithFallback_EmptyUserFileUsesDefault(t *testing
 	require.NoError(t, err)
 	assert.Contains(t, content, "{{PLAN_FILE}}")
 	assert.Contains(t, content, "RALPHEX:ALL_TASKS_DONE")
-	assert.Contains(t, content, "Success criteria")
+	assert.Contains(t, content, "Evidence directory")
 	assert.Contains(t, content, "Task sections")
 }
 
@@ -762,7 +762,7 @@ func TestPromptLoader_Load_CustomEvalPrompt_FallsBackToEmbedded(t *testing.T) {
 
 	// should fall back to embedded custom_eval prompt
 	assert.Contains(t, prompts.CustomEval, "{{CUSTOM_OUTPUT}}")
-	assert.Contains(t, prompts.CustomEval, "{{PLAN_FILE}}")
+	assert.Contains(t, prompts.CustomEval, "Target profile")
 	assert.Contains(t, prompts.CustomEval, "RALPHEX:CODEX_REVIEW_DONE")
 }
 

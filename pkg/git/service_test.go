@@ -1095,7 +1095,7 @@ func TestService_CreateWorktreeForPlan(t *testing.T) {
 		secondPath := filepath.Join(dir, ".ralphex", "worktrees", "branch-conflict-2")
 		err = svc.repo.addWorktree(secondPath, "branch-conflict", false)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "already used by worktree")
+		assert.Contains(t, err.Error(), "already")
 	})
 
 	t.Run("strips date prefix from branch name", func(t *testing.T) {

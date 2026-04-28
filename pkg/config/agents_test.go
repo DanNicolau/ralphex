@@ -12,7 +12,7 @@ import (
 )
 
 // embeddedAgentNames are the 5 default agents shipped in defaults/agents/
-var embeddedAgentNames = []string{"documentation", "implementation", "quality", "simplification", "testing"}
+var embeddedAgentNames = []string{"evidence", "firmware", "interfaces", "poc", "scope"}
 
 // findAgent returns agent by name from the list, or nil if not found.
 func findAgent(agents []CustomAgent, name string) *CustomAgent {
@@ -67,8 +67,8 @@ func TestAgentLoader_Load_NoAgentsDir_FallsBackToEmbedded(t *testing.T) {
 	require.NoError(t, err)
 	// when agents directory doesn't exist, should fall back to embedded agents
 	assert.NotEmpty(t, agents, "should load embedded agents when directory doesn't exist")
-	assert.NotNil(t, findAgent(agents, "quality"), "should include quality agent from embedded")
-	assert.NotNil(t, findAgent(agents, "implementation"), "should include implementation agent from embedded")
+	assert.NotNil(t, findAgent(agents, "evidence"), "should include evidence agent from embedded")
+	assert.NotNil(t, findAgent(agents, "firmware"), "should include firmware agent from embedded")
 }
 
 func TestAgentLoader_Load_EmptyAgentsDir(t *testing.T) {
@@ -375,11 +375,11 @@ func TestAgentLoader_collectEmbeddedFilenames(t *testing.T) {
 	names, err := al.collectEmbeddedFilenames()
 	require.NoError(t, err)
 	assert.Len(t, names, 5)
-	assert.Contains(t, names, "documentation.txt")
-	assert.Contains(t, names, "implementation.txt")
-	assert.Contains(t, names, "quality.txt")
-	assert.Contains(t, names, "simplification.txt")
-	assert.Contains(t, names, "testing.txt")
+	assert.Contains(t, names, "evidence.txt")
+	assert.Contains(t, names, "firmware.txt")
+	assert.Contains(t, names, "interfaces.txt")
+	assert.Contains(t, names, "poc.txt")
+	assert.Contains(t, names, "scope.txt")
 }
 
 func TestAgentLoader_loadAgentWithFallback_LocalFirst(t *testing.T) {
@@ -421,11 +421,11 @@ func TestAgentLoader_loadAgentWithFallback_FallsToEmbedded(t *testing.T) {
 	require.NoError(t, os.MkdirAll(globalDir, 0o700))
 	require.NoError(t, os.MkdirAll(localDir, 0o700))
 
-	// no local or global file for quality.txt — should fall back to embedded
+	// no local or global file for evidence.txt - should fall back to embedded
 	al := newAgentLoader(defaultsFS)
-	result, err := al.loadAgentWithFallback(localDir, globalDir, "quality.txt")
+	result, err := al.loadAgentWithFallback(localDir, globalDir, "evidence.txt")
 	require.NoError(t, err)
-	assert.Contains(t, result, "security", "should get embedded quality agent content")
+	assert.Contains(t, result, "evidence", "should get embedded evidence agent content")
 }
 
 func TestAgentLoader_loadAgentWithFallback_CustomNotInEmbedded(t *testing.T) {
@@ -459,16 +459,16 @@ func TestAgentLoader_loadFileWithFallback_PreservesAllContent(t *testing.T) {
 
 func TestAgentLoader_loadFileWithFallback_FallsBackToEmbedded(t *testing.T) {
 	tmpDir := t.TempDir()
-	agentFile := filepath.Join(tmpDir, "quality.txt")
+	agentFile := filepath.Join(tmpDir, "evidence.txt")
 	// file with only comments - should fall back to embedded
 	content := "# all comments\n# no actual content"
 	require.NoError(t, os.WriteFile(agentFile, []byte(content), 0o600))
 
 	al := newAgentLoader(defaultsFS)
-	result, err := al.loadFileWithFallback(agentFile, "quality.txt")
+	result, err := al.loadFileWithFallback(agentFile, "evidence.txt")
 	require.NoError(t, err)
-	// should contain content from embedded quality.txt
-	assert.Contains(t, result, "security")
+	// should contain content from embedded evidence.txt
+	assert.Contains(t, result, "evidence")
 }
 
 func TestAgentLoader_loadFileWithFallback_PermissionDenied(t *testing.T) {
@@ -518,17 +518,17 @@ func TestAgentLoader_Load_FrontmatterOnlyFallsBackToEmbedded(t *testing.T) {
 	agentsDir := filepath.Join(dir, "agents")
 	require.NoError(t, os.MkdirAll(agentsDir, 0o750))
 
-	// quality.txt with only frontmatter, no body — should fall back to embedded default
+	// evidence.txt with only frontmatter, no body - should fall back to embedded default
 	content := "---\nmodel: haiku\n---"
-	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "quality.txt"), []byte(content), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "evidence.txt"), []byte(content), 0o600))
 
 	loader := newAgentLoader(defaultsFS)
 	agents, err := loader.Load("", agentsDir)
 	require.NoError(t, err)
 
-	q := findAgent(agents, "quality")
+	q := findAgent(agents, "evidence")
 	require.NotNil(t, q)
-	assert.Contains(t, q.Prompt, "security", "should use embedded quality body")
+	assert.Contains(t, q.Prompt, "evidence", "should use embedded evidence body")
 	assert.Empty(t, q.Model, "frontmatter options should be dropped")
 	assert.Empty(t, q.AgentType, "frontmatter options should be dropped")
 }
@@ -538,17 +538,17 @@ func TestAgentLoader_Load_FrontmatterAndCommentsOnlyFallsBackToEmbedded(t *testi
 	agentsDir := filepath.Join(dir, "agents")
 	require.NoError(t, os.MkdirAll(agentsDir, 0o750))
 
-	// quality.txt with frontmatter + commented body — should fall back to embedded default
+	// evidence.txt with frontmatter + commented body - should fall back to embedded default
 	content := "---\nmodel: haiku\n---\n# this is a comment\n# another comment"
-	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "quality.txt"), []byte(content), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "evidence.txt"), []byte(content), 0o600))
 
 	loader := newAgentLoader(defaultsFS)
 	agents, err := loader.Load("", agentsDir)
 	require.NoError(t, err)
 
-	q := findAgent(agents, "quality")
+	q := findAgent(agents, "evidence")
 	require.NotNil(t, q)
-	assert.Contains(t, q.Prompt, "security", "should use embedded quality body")
+	assert.Contains(t, q.Prompt, "evidence", "should use embedded evidence body")
 	assert.Empty(t, q.Model, "frontmatter options should be dropped")
 }
 
@@ -558,13 +558,13 @@ func TestAgentLoader_Load_ParsesOptions(t *testing.T) {
 	require.NoError(t, os.MkdirAll(agentsDir, 0o750))
 
 	content := "---\nmodel: haiku\nagent: code-reviewer\n---\nReview code for issues."
-	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "quality.txt"), []byte(content), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "evidence.txt"), []byte(content), 0o600))
 
 	loader := newAgentLoader(defaultsFS)
 	agents, err := loader.Load("", agentsDir)
 	require.NoError(t, err)
 
-	q := findAgent(agents, "quality")
+	q := findAgent(agents, "evidence")
 	require.NotNil(t, q)
 	assert.Equal(t, "Review code for issues.", q.Prompt)
 	assert.Equal(t, "haiku", q.Model)
@@ -578,13 +578,13 @@ func TestAgentLoader_Load_ParsesOptionsWithSingleLeadingComment(t *testing.T) {
 
 	// single comment before frontmatter should not prevent frontmatter detection
 	content := "# my custom agent\n---\nmodel: haiku\nagent: code-reviewer\n---\nReview code for issues."
-	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "quality.txt"), []byte(content), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "evidence.txt"), []byte(content), 0o600))
 
 	loader := newAgentLoader(defaultsFS)
 	agents, err := loader.Load("", agentsDir)
 	require.NoError(t, err)
 
-	q := findAgent(agents, "quality")
+	q := findAgent(agents, "evidence")
 	require.NotNil(t, q)
 	assert.Equal(t, "Review code for issues.", q.Prompt)
 	assert.Equal(t, "haiku", q.Model)
@@ -598,13 +598,13 @@ func TestAgentLoader_Load_ParsesOptionsWithWhitespaceSeparator(t *testing.T) {
 
 	// whitespace-only line between comments and frontmatter should still work
 	content := "# my agent\n# description\n   \n---\nmodel: sonnet\n---\nReview code."
-	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "quality.txt"), []byte(content), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "evidence.txt"), []byte(content), 0o600))
 
 	loader := newAgentLoader(defaultsFS)
 	agents, err := loader.Load("", agentsDir)
 	require.NoError(t, err)
 
-	q := findAgent(agents, "quality")
+	q := findAgent(agents, "evidence")
 	require.NotNil(t, q)
 	assert.Equal(t, "Review code.", q.Prompt)
 	assert.Equal(t, "sonnet", q.Model)
@@ -617,13 +617,13 @@ func TestAgentLoader_Load_ParsesOptionsWithLeadingComments(t *testing.T) {
 
 	// comments before frontmatter should not prevent frontmatter detection
 	content := "# my custom agent\n# description of what it does\n---\nmodel: haiku\nagent: code-reviewer\n---\nReview code for issues."
-	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "quality.txt"), []byte(content), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(agentsDir, "evidence.txt"), []byte(content), 0o600))
 
 	loader := newAgentLoader(defaultsFS)
 	agents, err := loader.Load("", agentsDir)
 	require.NoError(t, err)
 
-	q := findAgent(agents, "quality")
+	q := findAgent(agents, "evidence")
 	require.NotNil(t, q)
 	assert.Equal(t, "Review code for issues.", q.Prompt)
 	assert.Equal(t, "haiku", q.Model)
@@ -637,8 +637,8 @@ func TestAgentLoader_Load_LocalOverridesOneDefault(t *testing.T) {
 	require.NoError(t, os.MkdirAll(localDir, 0o700))
 	require.NoError(t, os.MkdirAll(globalDir, 0o700))
 
-	// local overrides only quality.txt, other 4 embedded defaults should come through
-	require.NoError(t, os.WriteFile(filepath.Join(localDir, "quality.txt"), []byte("custom quality check"), 0o600))
+	// local overrides only evidence.txt, other 4 embedded defaults should come through
+	require.NoError(t, os.WriteFile(filepath.Join(localDir, "evidence.txt"), []byte("custom evidence check"), 0o600))
 
 	loader := newAgentLoader(defaultsFS)
 	agents, err := loader.Load(localDir, globalDir)
@@ -647,12 +647,12 @@ func TestAgentLoader_Load_LocalOverridesOneDefault(t *testing.T) {
 	// 5 total: 1 local override + 4 other embedded defaults
 	assert.Len(t, agents, 5)
 
-	q := findAgent(agents, "quality")
+	q := findAgent(agents, "evidence")
 	require.NotNil(t, q)
-	assert.Equal(t, "custom quality check", q.Prompt, "local quality should override embedded")
+	assert.Equal(t, "custom evidence check", q.Prompt, "local evidence should override embedded")
 
 	// other 4 embedded defaults are present
-	for _, name := range []string{"documentation", "implementation", "simplification", "testing"} {
+	for _, name := range []string{"firmware", "interfaces", "poc", "scope"} {
 		assert.NotNil(t, findAgent(agents, name), "embedded agent %s should be present", name)
 	}
 }

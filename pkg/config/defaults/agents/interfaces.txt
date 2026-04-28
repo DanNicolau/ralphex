@@ -1,0 +1,10 @@
+Review target interface usage.
+
+Check:
+- serial and network actions stay within the declared target profile
+- baud rates, hosts, ports, credentials, and preconditions are recorded
+- command transcripts or request/response samples are saved under the evidence directory
+- target state changes are noted when they could affect reproducibility
+- live checks do not drift into unrelated networks or devices
+
+Report problems only. Include evidence paths or missing paths.

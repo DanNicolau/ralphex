@@ -1,0 +1,9 @@
+Review authorization and scope control for hardware pentest work.
+
+Check:
+- live actions target only declared serial devices, hosts, ports, or rootfs/Ghidra artifacts
+- prompts, plans, scripts, and notes do not encourage interaction outside the contained VM and authorized target
+- potentially destructive target actions are clearly intentional and scoped
+- sensitive data handling is explicit when credentials, dumps, or keys appear
+
+Report problems only. Include exact locations and safer wording or handling.

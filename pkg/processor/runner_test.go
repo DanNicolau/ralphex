@@ -1816,7 +1816,7 @@ func TestRunner_CodexAndPostReview_CommitPendingPrefix(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, capturedPrompts, 3)
 		assert.Contains(t, capturedPrompts[2], "IMPORTANT: Before starting the review, run `git status`")
-		assert.Contains(t, capturedPrompts[2], "fix: address code review findings")
+		assert.Contains(t, capturedPrompts[2], "fix: address pentest review findings")
 	})
 
 	t.Run("no prefix when external review disabled", func(t *testing.T) {
